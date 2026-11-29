@@ -2,16 +2,6 @@
 
 Tracked technical debt, architectural optimizations, and future enhancements across the MediaKit codebase.
 
-## 📄 `ClipCutPage.tsx`
-
-- **Advanced Media Splicing & Preview**
-  - Integrate an embedded media player (e.g. HTML5 video/audio player or wavesurfer.js for audio waveforms).
-  - Add dynamic range slider / dual scrubbers to visually adjust start and end cut points.
-  - Implement live preview playback for the selected cut segment prior to processing (similar to `mp3cut.net` / `online-video-cutter.com`).
-  - Support multi-segment timeline selection (cutting multiple sections out of a single file and merging them).
-
----
-
 ## 📄 `HomePage.tsx`
 
 - **State Persistence & Background Jobs**
@@ -20,6 +10,39 @@ Tracked technical debt, architectural optimizations, and future enhancements acr
 
 - **Image Conversion:**
   - When converting to image using dev build which uses ffmpeg and magick from homebrew it is working. But the application downloaded from Releases gives a *"Process failed with code null"* error, need to double-check
+
+- **WebM Audio-Only Detection & Conversion:**
+  - Currently, `webm` is strictly categorized under `videoFormats`, preventing audio-only `.webm` files (e.g., downloaded via `yt-dlp`) from being converted into `audioFormats` (`mp3`, `m4a`, `wav`, `opus`).
+  - Run `ffprobe -v error -show_entries stream=codec_type -of json $input_file` upon file selection to inspect the streams and classify `.webm` files as either `audio` or `video`.
+  - Example `ffprobe` output for a video `.webm` (contains both `video` and `audio` streams):
+    ```json
+    {
+        "programs": [
+
+        ],
+        "stream_groups": [
+
+        ],
+        "streams": [
+            {
+                "codec_type": "video"
+            },
+            {
+                "codec_type": "audio"
+            }
+        ]
+    }
+    ```
+
+---
+
+## 📄 `ClipCutPage.tsx`
+
+- **Advanced Media Splicing & Preview**
+  - Integrate an embedded media player (e.g. HTML5 video/audio player or wavesurfer.js for audio waveforms).
+  - Add dynamic range slider / dual scrubbers to visually adjust start and end cut points.
+  - Implement live preview playback for the selected cut segment prior to processing (similar to `mp3cut.net` / `online-video-cutter.com`).
+  - Support multi-segment timeline selection (cutting multiple sections out of a single file and merging them).
 
 ---
 
