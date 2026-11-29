@@ -214,6 +214,7 @@ export function ThumbnailPage() {
                                 onClick={handleSelectImageFile}
                                 fullWidth
                                 styles={{ root: { justifyContent: 'space-between' } }}
+                                w={180}
                             >
                                 <Text truncate>{imageFileName || 'Select image...'}</Text>
                                 <IconPhoto size={16} />
