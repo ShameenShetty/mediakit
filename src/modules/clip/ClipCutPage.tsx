@@ -149,27 +149,15 @@ export function ClipCutPage() {
 
                     {/* Input File Selector */}
                     <Stack gap='2'>
-                        <Text size='sm' fw={500}>Input Media File</Text>
+                        <Text size='sm' fw={500}>Input File</Text>
                         <Button
                             variant='default'
                             onClick={handleSelectInputFile}
                             fullWidth
-                            maw={260}
-                            styles={{
-                                root: {
-                                    justifyContent: 'space-between',
-                                    overflow: 'hidden'
-                                },
-                                label: {
-                                    width: '100%',
-                                    overflow: 'hidden'
-                                }
-                            }}
+                            w={220}
+                            rightSection={<IconScissors size={16} />}
                         >
-                            <Text truncate style={{ flex: 1, textAlign: 'left' }}>
-                                {fileName || 'Choose file...'}
-                            </Text>
-                            <IconScissors size={16} style={{ flexShrink: 0, marginLeft: 8 }} />
+                            {fileName || 'Choose file...'}
                         </Button>
                     </Stack>
 
@@ -195,6 +183,7 @@ export function ClipCutPage() {
                         </Text>
                         <TextInput
                             value={endTimeStr}
+                            w={150}
                             onChange={(e) => setEndTimeStr(e.currentTarget.value)}
                             placeholder='10 or 00:00:10'
                             disabled={!inputPath}

@@ -23,7 +23,7 @@ Tracked technical debt, architectural optimizations, and future enhancements acr
 ## 📄 `audioToolkitServices.ts`
 
 - **Performance Optimization (Parallel Stream Chunking)**
-  - Optimize long audio processing performance (currently takes ~2 mins for ~2 min files).
+  - Optimize long audio processing performance (currently limited to a single core, takes a long time for long input files).
   - Implement parallel stream chunking similar to the bash `boostAudio.sh` script:
     1. Split input file into 15-minute segments using ffmpeg segment muxer (`-segment_time 900`).
     2. Process chunks in parallel across CPU cores using multi-threaded sidecar calls or worker threads.

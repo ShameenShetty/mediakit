@@ -1,28 +1,28 @@
-import { useState } from 'react';
 import {
-    Container,
-    Title,
-    Group,
-    Select,
     Button,
-    TextInput,
-    Text,
+    Container,
+    Group,
     Paper,
-    Stack
+    Select,
+    Stack,
+    Text,
+    TextInput,
+    Title
 } from '@mantine/core';
-import { IconPhoto, IconArrowRight, IconPlayerPlay } from '@tabler/icons-react';
-import { basename, extname, dirname } from '@tauri-apps/api/path';
+import { notifications } from '@mantine/notifications';
+import { IconArrowRight, IconPhoto, IconPlayerPlay } from '@tabler/icons-react';
+import { basename, dirname, extname } from '@tauri-apps/api/path';
 import { open } from '@tauri-apps/plugin-dialog';
 import { Command } from '@tauri-apps/plugin-shell';
-import { notifications } from '@mantine/notifications';
+import { useState } from 'react';
 import { audioFormats } from '../../constants/mediaOptions';
-import { selectInputFile } from '../../utils/selectInputFile';
 import { buildThumbnailArgs } from '../../services/thumbnailServices';
 import { calculateEta } from '../../utils/calculateEta';
 import { extractProgress } from '../../utils/extractProgress';
 import { extractSpeed } from '../../utils/extractSpeed';
 import { getDuration } from '../../utils/getDuration';
 import { getOutputFileName } from '../../utils/getOutputFileName';
+import { selectInputFile } from '../../utils/selectInputFile';
 
 const thumbnailOperations = [
     { value: 'get-thumbnail', label: 'Get Thumbnail (Extract)' },
@@ -169,23 +169,23 @@ export function ThumbnailPage() {
                 <Group align='center' grow preventGrowOverflow={false} wrap='nowrap'>
 
                     {/* Input File Selector */}
-                    <Stack gap='2'>
-                        <Text size='sm' fw={500}>Input Media File</Text>
+                    <Stack gap='4'>
+                        <Text size='sm' fw={500}>Input File</Text>
                         <Button
                             variant='default'
                             onClick={handleSelectInputFile}
-                            fullWidth
-                            styles={{ root: { justifyContent: 'space-between' } }}
+                            w={180}
+                            rightSection={<IconPhoto size={16} />}
                         >
-                            <Text truncate>{fileName || 'Choose file...'}</Text>
-                            <IconPhoto size={16} />
+
+                            {fileName || 'Choose file...'}
                         </Button>
                     </Stack>
 
                     <IconArrowRight size={20} style={{ minWidth: 20, color: 'var(--mantine-color-dimmed)' }} />
 
                     {/* Operation Selector */}
-                    <Stack gap='2'>
+                    <Stack gap='4'>
                         <Text size='sm' fw={500}>Operation</Text>
                         <Select
                             value={operation}
@@ -197,7 +197,7 @@ export function ThumbnailPage() {
                     <IconArrowRight size={20} style={{ minWidth: 20, color: 'var(--mantine-color-dimmed)' }} />
 
                     {/* Conditional Parameter Selector */}
-                    <Stack gap='2'>
+                    <Stack gap='4'>
                         <Text size='sm' fw={500}>
                             {operation === 'get-thumbnail' ? 'Timestamp (Video)' : 'Cover Image'}
                         </Text>

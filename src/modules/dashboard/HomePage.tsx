@@ -13,11 +13,12 @@ import {
     Tooltip
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconArrowRight, IconHelp } from '@tabler/icons-react';
+import { IconArrowRight, IconFileMusic, IconHelp } from '@tabler/icons-react';
 import { basename, dirname, extname } from '@tauri-apps/api/path';
 import { Command } from '@tauri-apps/plugin-shell';
 import { useState } from 'react';
-import { audioFormats, compressionPresets, encodingEffort, imageFormats, inputFileTypes, operations, videoFormats, outputQualityOptions } from '../../constants/mediaOptions';
+import { audioFormats, compressionPresets, encodingEffort, imageFormats, inputFileTypes, operations, outputQualityOptions, videoFormats } from '../../constants/mediaOptions';
+import { buildImageArgs } from '../../services/imageProcessorServices';
 import { buildMediaArgs } from '../../services/mediaProcessorServices';
 import { calculateEta } from '../../utils/calculateEta';
 import { extractProgress } from '../../utils/extractProgress';
@@ -26,7 +27,6 @@ import { getDuration } from '../../utils/getDuration';
 import { getInputFileType } from '../../utils/getInputFileType';
 import { getOutputFileName } from '../../utils/getOutputFileName';
 import { selectInputFile } from '../../utils/selectInputFile';
-import { buildImageArgs } from '../../services/imageProcessorServices';
 
 export default function HomePage() {
     const [inputPath, setInputPath] = useState<string | null>(null);
@@ -47,7 +47,7 @@ export default function HomePage() {
     const [eta, setEta] = useState<string>('N/A');
     const [isProcessing, setIsProcessing] = useState<boolean>(false);
 
-    async function handleSelectFile() {
+    async function handleSelectInputFile() {
         const selected = await selectInputFile({ mediaType: ['all'] });
 
         if (selected && typeof selected === 'string') {
@@ -175,8 +175,14 @@ export default function HomePage() {
                 <Group align='flex-end' gap='md'>
                     <Stack gap={4}>
                         <Text size='sm' fw={500}>Input File</Text>
-                        <Button variant='default' onClick={handleSelectFile} w={180}>
-                            {fileName ? fileName : 'Choose file...'}
+                        <Button
+                            variant='default'
+                            onClick={handleSelectInputFile}
+                            fullWidth
+                            w={220}
+                            rightSection={<IconFileMusic size={16} />}
+                        >
+                            {fileName || 'Choose file...'}
                         </Button>
                     </Stack>
                     <IconArrowRight size={22} style={{ marginBottom: 10 }} />

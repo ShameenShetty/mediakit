@@ -1,6 +1,6 @@
 import { ActionIcon, Alert, Button, Center, Divider, Group, Progress, Select, Stack, Text, Title, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconAlertTriangle, IconArrowRight, IconHelp } from '@tabler/icons-react';
+import { IconAlertTriangle, IconArrowRight, IconAspectRatio, IconHelp } from '@tabler/icons-react';
 import { invoke } from '@tauri-apps/api/core';
 import { basename, dirname } from '@tauri-apps/api/path';
 import { open } from '@tauri-apps/plugin-dialog';
@@ -38,7 +38,7 @@ export function UpscalePage() {
         getBestEncoder();
     }, []);
 
-    const handleSelectFile = async () => {
+    const handleSelectInputFile = async () => {
         const inputPath = await open({
             directory: false,
             multiple: false,
@@ -134,9 +134,17 @@ export function UpscalePage() {
             <Center><Title order={2}>Upscale Video</Title></Center>
 
             <Group align="flex-end" gap="md">
-                <Button variant="default" onClick={handleSelectFile} w={200}>
-                    {fileName ? fileName : 'Choose video file...'}
-                </Button>
+                <Stack gap={4}>
+                    <Text size="sm" fw={500}>Input File</Text>
+                    <Button
+                        variant="default"
+                        onClick={handleSelectInputFile}
+                        w={250}
+                        rightSection={<IconAspectRatio size={16} />}
+                    >
+                        {fileName || 'Choose file...'}
+                    </Button>
+                </Stack>
 
                 <IconArrowRight size={22} style={{ marginBottom: 10 }} />
 

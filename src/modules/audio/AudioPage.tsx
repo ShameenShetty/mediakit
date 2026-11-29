@@ -1,17 +1,17 @@
 import { Button, Center, Divider, Group, NumberInput, Paper, Progress, Select, Stack, Text, Title, Tooltip } from '@mantine/core';
-import { IconArrowRight, IconHelp } from '@tabler/icons-react';
+import { notifications } from '@mantine/notifications';
+import { IconArrowRight, IconHelp, IconMusic } from '@tabler/icons-react';
+import { basename, dirname, extname } from '@tauri-apps/api/path';
+import { Command } from '@tauri-apps/plugin-shell';
 import { useState } from 'react';
 import { audioFormats, audioToolkitOperations } from '../../constants/mediaOptions';
-import { selectInputFile } from '../../utils/selectInputFile';
-import { basename, dirname, extname } from '@tauri-apps/api/path';
 import { buildAudioArgs } from '../../services/audioToolkitServices';
-import { Command } from '@tauri-apps/plugin-shell';
-import { notifications } from '@mantine/notifications';
 import { calculateEta } from '../../utils/calculateEta';
 import { extractProgress } from '../../utils/extractProgress';
 import { extractSpeed } from '../../utils/extractSpeed';
 import { getDuration } from '../../utils/getDuration';
 import { getOutputFileName } from '../../utils/getOutputFileName';
+import { selectInputFile } from '../../utils/selectInputFile';
 
 export function AudioPage() {
     const [inputPath, setInputPath] = useState<string | null>(null);
@@ -26,7 +26,7 @@ export function AudioPage() {
     const [eta, setEta] = useState<string>('N/A');
     const [isProcessing, setIsProcessing] = useState<boolean>(false);
 
-    async function handleSelectFile() {
+    async function handleSelectInputFile() {
         const selected = await selectInputFile({ mediaType: ['audio', 'video'] });
 
         if (selected && typeof selected === 'string') {
@@ -139,8 +139,13 @@ export function AudioPage() {
                 <Group align="flex-end" gap="md">
                     <Stack gap={4}>
                         <Text size="sm" fw={500}>Input File</Text>
-                        <Button variant="default" onClick={handleSelectFile} w={200}>
-                            {fileName ? fileName : 'Choose file...'}
+                        <Button
+                            variant="default"
+                            onClick={handleSelectInputFile}
+                            w={200}
+                            rightSection={<IconMusic size={16} />}
+                        >
+                            {fileName || 'Choose file...'}
                         </Button>
                     </Stack>
                     <IconArrowRight size={22} style={{ marginBottom: 10 }} />
