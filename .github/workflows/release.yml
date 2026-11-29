@@ -100,14 +100,11 @@ jobs:
           elif [ "${{ matrix.platform }}" == "macos-latest" ]; then
             # 1. FFmpeg & FFprobe (macOS arm64)
             dl src-tauri/binaries/mediaProcessor-aarch64-apple-darwin "descriptinc/ffmpeg-ffprobe-static" "b6.1.2-rc.1" "ffmpeg-darwin-arm64"
+            
             dl src-tauri/binaries/mediaProcessProbe-aarch64-apple-darwin "descriptinc/ffmpeg-ffprobe-static" "b6.1.2-rc.1" "ffprobe-darwin-arm64"
 
-            # 2. ImageMagick (macOS arm64 portable)
-            dl imagemagick.tar.xz "ImageMagick/ImageMagick" "7.1.2-36" "ImageMagick-7.1.2-36-portable-Q16-HDRI-macos-arm64.tar.xz"
-            mkdir -p imagemagick_extracted
-            tar -xf imagemagick.tar.xz -C imagemagick_extracted
-            find imagemagick_extracted -name "magick" -type f -exec mv {} src-tauri/binaries/imageProcessor-aarch64-apple-darwin \;
-            rm -rf imagemagick.tar.xz imagemagick_extracted
+            # 2. ImageMagick (macOS arm64 standalone static build)
+            dl src-tauri/binaries/imageProcessor-aarch64-apple-darwin "ShameenShetty/mediakit" "deps-macos-im-7.1.2-36" "imageProcessor-aarch64-apple-darwin"
 
             chmod +x src-tauri/binaries/mediaProcessor-aarch64-apple-darwin \
                      src-tauri/binaries/mediaProcessProbe-aarch64-apple-darwin \

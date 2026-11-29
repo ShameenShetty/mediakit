@@ -36,15 +36,18 @@
       "allow": [
         {
           "name": "binaries/mediaProcessor",
-          "sidecar": true
+          "sidecar": true,
+          "args": true
         },
         {
           "name": "binaries/mediaProcessProbe",
-          "sidecar": true
+          "sidecar": true,
+          "args": true
         },
         {
           "name": "binaries/imageProcessor",
-          "sidecar": true
+          "sidecar": true,
+          "args": true
         }
       ]
     },
