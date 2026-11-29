@@ -35,9 +35,16 @@
       "identifier": "shell:allow-execute",
       "allow": [
         {
-          "name": "binaries/mediaProcessProbe",
-          "sidecar": true,
-          "args": true
+          "name": "binaries/mediaProcessor-aarch64-apple-darwin",
+          "sidecar": true
+        },
+        {
+          "name": "binaries/mediaProcessProbe-aarch64-apple-darwin",
+          "sidecar": true
+        },
+        {
+          "name": "binaries/imageProcessor-aarch64-apple-darwin",
+          "sidecar": true
         }
       ]
     },

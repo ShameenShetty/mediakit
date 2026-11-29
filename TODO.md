@@ -18,6 +18,9 @@ Tracked technical debt, architectural optimizations, and future enhancements acr
   - If encoding something, switching over to another page causes the screen to reset even though the process is still running in the background. 
   - Investigate using Zustand to store the state of active processes or continue listening to the process streams globally in the background.
 
+- **Image Conversion:**
+  - When converting to image using dev build which uses ffmpeg and magick from homebrew it is working. But the application downloaded from Releases gives a *"Process failed with code null"* error, need to double-check
+
 ---
 
 ## 📄 `audioToolkitServices.ts`
@@ -37,6 +40,9 @@ Tracked technical debt, architectural optimizations, and future enhancements acr
     - For MP3 files, embedded artwork must be written into ID3 APIC metadata tags.
     - For M4A/MP4 containers, artwork needs to be attached as a secondary video stream.
   - Currently, operations strip or ignore existing embedded album art.
+
+- **Audio Normalization (Addition to AudioToolkit)**
+  - We can use FFmpeg's *loudnorm* filter to hit broadcast standards (EBU R128) automatically. We can use the existing dropdowns 'Encoding Effort' and 'Output Quality'
 
 ---
 
