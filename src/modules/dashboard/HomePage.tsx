@@ -27,6 +27,7 @@ import { getDuration } from '../../utils/getDuration';
 import { getInputFileType } from '../../utils/getInputFileType';
 import { getOutputFileName } from '../../utils/getOutputFileName';
 import { selectInputFile } from '../../utils/selectInputFile';
+import { checkWebmType } from '../../utils/checkWebmType';
 
 export default function HomePage() {
     const [inputPath, setInputPath] = useState<string | null>(null);
@@ -55,10 +56,22 @@ export default function HomePage() {
             const name = await basename(selected);
             const ext = (await extname(selected)).toLowerCase();
 
+            const fileType = ext === 'webm'
+                ? await checkWebmType(selected)
+                : getInputFileType(ext);
+
+            if (fileType === -1) {
+                notifications.show({
+                    title: 'Invalid WebM File',
+                    message: `"${name}" is corrupted or not a valid WebM audio/video file.`,
+                    color: 'red',
+                });
+                return;
+            }
+
             setFileName(name);
             setFileExt(ext);
 
-            const fileType = getInputFileType(ext);
             setInputFileType(fileType);
 
             if (operation === 'reencode' || operation === 'compress') {
