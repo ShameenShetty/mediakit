@@ -1,4 +1,4 @@
-import { ActionIcon, Alert, Button, Center, Divider, Group, Progress, Select, Stack, Text, Title, Tooltip } from '@mantine/core';
+import { ActionIcon, Alert, Button, Center, Divider, Group, Paper, Progress, Select, Stack, Text, Title, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconAlertTriangle, IconArrowRight, IconAspectRatio, IconHelp } from '@tabler/icons-react';
 import { invoke } from '@tauri-apps/api/core';
@@ -133,65 +133,63 @@ export function UpscalePage() {
         <Stack p="lg" gap="md">
             <Center><Title order={2}>Upscale Video</Title></Center>
 
-            <Group align="flex-end" gap="md">
-                <Stack gap={4}>
-                    <Text size="sm" fw={500}>Input File</Text>
-                    <Button
-                        variant="default"
-                        onClick={handleSelectInputFile}
-                        w={250}
-                        rightSection={<IconAspectRatio size={16} />}
+            <Paper withBorder p='md' radius='md' mb='xl'>
+                <Group align="flex-end" gap="md">
+                    <Stack gap={4}>
+                        <Text size="sm" fw={500}>Input File</Text>
+                        <Button
+                            variant="default"
+                            onClick={handleSelectInputFile}
+                            w={250}
+                            rightSection={<IconAspectRatio size={16} />}
+                        >
+                            {fileName || 'Choose file...'}
+                        </Button>
+                    </Stack>
+                    <IconArrowRight size={22} style={{ marginBottom: 10 }} />
+                    
+                    {/* Scale select */}
+                    <Select
+                        label='Scale' placeholder='Choose resolution'
+                        w={170} data={scaleOptions}
+                        value={scale}
+                        onChange={(val) => {
+                            if (!val) {
+                                setScale(val as typeof scale);
+                            }
+                        }}
+                    />
+                    <IconArrowRight size={22} style={{ marginBottom: 10 }} />
+                    {/* Upscale button */}
+                    <Stack gap="4">
+                        <Tooltip
+                            multiline
+                            w={280}
+                            withArrow
+                            position="top"
+                            label="Upscales videos using native GPU hardware acceleration: VideoToolbox (macOS), NVENC/AMF/QSV (Windows), or VAAPI/NVENC (Linux)."
+                        >
+                            <IconHelp
+                                size={16}
+                                style={{ cursor: 'help', color: 'var(--mantine-color-dimmed)' }}
+                            />
+                        </Tooltip>
+                        <Button onClick={handleUpscale}>
+                            Upscale
+                        </Button>
+                    </Stack>
+                </Group>
+                {encoder === 'libx265' && (
+                    <Alert
+                        variant="light"
+                        color="red"
+                        title="Software Encoding Fallback"
+                        icon={<IconAlertTriangle size={18} />}
                     >
-                        {fileName || 'Choose file...'}
-                    </Button>
-                </Stack>
-
-                <IconArrowRight size={22} style={{ marginBottom: 10 }} />
-
-                {/* Scale select */}
-                <Select
-                    label='Scale' placeholder='Choose resolution'
-                    w={170} data={scaleOptions}
-                    value={scale}
-                    onChange={(val) => {
-                        if (!val) {
-                            setScale(val as typeof scale);
-                        }
-                    }}
-                />
-
-                <IconArrowRight size={22} style={{ marginBottom: 10 }} />
-
-                {/* Upscale button */}
-                <Stack gap="4">
-                    <Tooltip
-                        multiline
-                        w={280}
-                        withArrow
-                        position="top"
-                        label="Upscales videos using native GPU hardware acceleration: VideoToolbox (macOS), NVENC/AMF/QSV (Windows), or VAAPI/NVENC (Linux)."
-                    >
-                        <IconHelp
-                            size={16}
-                            style={{ cursor: 'help', color: 'var(--mantine-color-dimmed)' }}
-                        />
-                    </Tooltip>
-                    <Button onClick={handleUpscale}>
-                        Upscale
-                    </Button>
-                </Stack>
-            </Group>
-
-            {encoder === 'libx265' && (
-                <Alert
-                    variant="light"
-                    color="red"
-                    title="Software Encoding Fallback"
-                    icon={<IconAlertTriangle size={18} />}
-                >
-                    No supported hardware encoder (NVIDIA, AMD, Intel, or Apple Silicon) was detected. Falling back to CPU encoding (libx265), which will be significantly slower.
-                </Alert>
-            )}
+                        No supported hardware encoder (NVIDIA, AMD, Intel, or Apple Silicon) was detected. Falling back to CPU encoding (libx265), which will be significantly slower.
+                    </Alert>
+                )}
+            </Paper>
 
             <Select
                 w={280}

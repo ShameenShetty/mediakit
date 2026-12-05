@@ -11,29 +11,6 @@ Tracked technical debt, architectural optimizations, and future enhancements acr
 - **Image Conversion:**
   - When converting to image using dev build which uses ffmpeg and magick from homebrew it is working. But the application downloaded from Releases gives a *"Process failed with code null"* error, need to double-check
 
-- **WebM Audio-Only Detection & Conversion:**
-  - Currently, `webm` is strictly categorized under `videoFormats`, preventing audio-only `.webm` files (e.g., downloaded via `yt-dlp`) from being converted into `audioFormats` (`mp3`, `m4a`, `wav`, `opus`).
-  - Run `ffprobe -v error -show_entries stream=codec_type -of json $input_file` upon file selection to inspect the streams and classify `.webm` files as either `audio` or `video`.
-  - Example `ffprobe` output for a video `.webm` (contains both `video` and `audio` streams):
-    ```json
-    {
-        "programs": [
-
-        ],
-        "stream_groups": [
-
-        ],
-        "streams": [
-            {
-                "codec_type": "video"
-            },
-            {
-                "codec_type": "audio"
-            }
-        ]
-    }
-    ```
-
 ---
 
 ## 📄 `ClipCutPage.tsx`
