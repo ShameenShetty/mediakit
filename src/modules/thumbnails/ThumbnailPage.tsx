@@ -136,6 +136,7 @@ export function ThumbnailPage() {
 
                         const calculatedEta = calculateEta(p, extractedSpeed, duration);
                         setEta(calculatedEta);
+                        console.log('extractedSpeed - ', extractedSpeed, ' ETA: ', calculatedEta)
                     }
                 }
             });

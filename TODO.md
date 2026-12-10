@@ -2,6 +2,33 @@
 
 Tracked technical debt, architectural optimizations, and future enhancements across the MediaKit codebase.
 
+## 🌐 Global & App-Wide UX (`App.tsx` / Tauri Shell)
+
+- **Native Window Drag-and-Drop**
+  - Listen to Tauri's native drag-and-drop window events (`onDragDropEvent`) so files can be dropped anywhere into the application window instead of requiring the file picker dialog.
+  - Display a subtle Mantine dropzone overlay while hovering files over the window, automatically detect the dropped file's media type (`video`, `audio`, `image`), and pre-populate the active workspace.
+
+- **App Icon Progress Bar & Native OS Completion Alerts**
+  - Bind active job progress to the OS dock/taskbar icon using Tauri's `window.setProgressBar(...)` API so encoding progress on large files or batch directories is visible even when MediaKit is minimized or unfocused.
+  - Trigger native OS desktop notifications (`@tauri-apps/plugin-notification`) with system alert sounds upon job completion or failure when the window is in the background.
+
+- **Persistent User Preferences & Configurable Output Naming / Overwrite Behavior**
+  - Persist user settings locally (e.g., via `localStorage` or `tauri-plugin-store`) to remember preferred defaults such as **Output Quality**, **Encoding Effort**, suffix conventions, and overwrite behavior across app restarts.
+  - **Configurable Suffix & In-Place Overwrite Options:** Add user toggles/settings to control whether operations append descriptive suffixes (avoiding chained filenames like `input_extracted_embedded.m4a`) or overwrite the source file directly in-place (via temporary file swap) when appropriate—such as when embedding cover art into an existing file rather than creating a duplicate.
+  - **Conflict Resolution Modes:** Allow switching between the existing auto-increment collision handling (`getOutputFileName` generating `input (1).mp4` to prevent FFmpeg hangs) and explicit overwrite mode when a target output file already exists.
+    - *Note: In case the output file has name collision with another existing file then we shouldn't overwrite that but use the auto-increment naming*
+
+- **Atomic Temp-File Swap & Automatic Source Cleanup (In-Place Overwrite)**
+  - Implement safe in-place file replacement using a hidden temporary output file in the same directory (e.g., `.mediakit_tmp_<timestamp>_<name><ext>`) so operations never corrupt or wipe the original source file if FFmpeg/ImageMagick fails or is cancelled.
+  - Upon successful completion (`code === 0`), automatically remove the original input file and rename the temp file to the original path—eliminating manual file cleanup and chained suffixes (like `input_extracted_embedded.m4a`) for refinement tasks such as **Set Thumbnail**, **Boost/Shrink Audio**, and **Normalize**.
+  - On process failure (`code !== 0`), automatically delete any leftover partial temp files.
+
+- **Post-Completion "Reveal in Folder" & Media Info Summary**
+  - Add a **"Reveal in Finder / Explorer"** action button (`revealItemInDir` via `@tauri-apps/plugin-opener`) upon job completion so output files can be located immediately.
+  - Display a compact input media summary pill upon file selection (e.g., resolution, frame rate/bitrate, duration, and original file size) alongside a **Before → After** size comparison and percentage saved badge once processing finishes.
+
+---
+
 ## 📄 `HomePage.tsx`
 
 - **State Persistence & Background Jobs**

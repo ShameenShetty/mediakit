@@ -348,7 +348,8 @@ export default function HomePage() {
                 <Text size='sm' c={progress === 100 ? 'blue' : 'gray'}>
                     {progress === 0 ? '' :
                         progress === 100 ? 'Completed' :
-                            inputFileType === 'image' ? 'Processing...' : `Progress: ${progress.toFixed(2)}% ETA: ${eta}`}
+                            inputFileType === 'image' ? 'Processing...' : `Progress: ${progress.toFixed(2)}% ETA: ${eta}
+                    `}
                 </Text>
             </Group>
 
