@@ -1,3 +1,4 @@
+import { dirname } from '@tauri-apps/api/path';
 import { exists } from '@tauri-apps/plugin-fs';
 
 /**
@@ -9,17 +10,18 @@ import { exists } from '@tauri-apps/plugin-fs';
  * @param targetExt Optional new file extension (e.g., 'm4a'). If omitted, uses input extension.
  */
 export async function getOutputFileName(
-    inputPath: string, 
-    outputDir: string, 
+    inputPath: string,
+    outputDir?: string,
     suffix: string = '_processed',
     targetExt?: string
 ): Promise<string> {
+    const targetDir = outputDir ?? (await dirname(inputPath));
     const normalizedPath = inputPath.replace(/\\/g, '/');
-    const fileNameWithExt = normalizedPath.split('/').pop() || 'output.mp4';
-    
+    const fileNameWithExt = normalizedPath.split('/').pop() || 'output';
+
     const lastDotIndex = fileNameWithExt.lastIndexOf('.');
     let baseName = lastDotIndex !== -1 ? fileNameWithExt.substring(0, lastDotIndex) : fileNameWithExt;
-    
+
     // Use targetExt if provided, otherwise fallback to original extension
     let ext = '';
     if (targetExt) {
@@ -32,7 +34,7 @@ export async function getOutputFileName(
         baseName = baseName.substring(0, baseName.length - suffix.length);
     }
 
-    let targetPath = `${outputDir}/${baseName}${suffix}${ext}`;
+    let targetPath = `${targetDir}/${baseName}${suffix}${ext}`;
     let fileExists = true;
     let counter = 1;
 
@@ -40,7 +42,7 @@ export async function getOutputFileName(
         try {
             fileExists = await exists(targetPath);
             if (fileExists) {
-                targetPath = `${outputDir}/${baseName}${suffix} (${counter})${ext}`;
+                targetPath = `${targetDir}/${baseName}${suffix} (${counter})${ext}`;
                 counter++;
             }
         } catch {

@@ -14,20 +14,16 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconArrowRight, IconFileMusic, IconHelp } from '@tabler/icons-react';
-import { basename, dirname, extname } from '@tauri-apps/api/path';
-import { Command } from '@tauri-apps/plugin-shell';
+import { basename, extname } from '@tauri-apps/api/path';
 import { useState } from 'react';
 import { audioFormats, compressionPresets, encodingEffort, imageFormats, inputFileTypes, operations, outputQualityOptions, videoFormats } from '../../constants/mediaOptions';
+import { useMediaJobRunner } from '../../hooks/useMediaJobRunner';
 import { buildImageArgs } from '../../services/imageProcessorServices';
 import { buildMediaArgs } from '../../services/mediaProcessorServices';
-import { calculateEta } from '../../utils/calculateEta';
-import { extractProgress } from '../../utils/extractProgress';
-import { extractSpeed } from '../../utils/extractSpeed';
-import { getDuration } from '../../utils/getDuration';
+import { checkWebmType } from '../../utils/checkWebmType';
 import { getInputFileType } from '../../utils/getInputFileType';
 import { getOutputFileName } from '../../utils/getOutputFileName';
 import { selectInputFile } from '../../utils/selectInputFile';
-import { checkWebmType } from '../../utils/checkWebmType';
 
 export default function HomePage() {
     const [inputPath, setInputPath] = useState<string | null>(null);
@@ -43,10 +39,7 @@ export default function HomePage() {
     const [preset, setPreset] = useState<string>('medium');
     const [crf, setCrf] = useState('23');
 
-    const [progress, setProgress] = useState<number>(0);
-    const [_, setSpeed] = useState<number>(0);
-    const [eta, setEta] = useState<string>('N/A');
-    const [isProcessing, setIsProcessing] = useState<boolean>(false);
+    const { isProcessing, progress, eta, runSingleJob, resetJobState } = useMediaJobRunner();
 
     async function handleSelectInputFile() {
         const selected = await selectInputFile({ mediaType: ['all'] });
@@ -92,23 +85,15 @@ export default function HomePage() {
             return;
         }
 
-        setIsProcessing(true);
-        setProgress(0);
-        setSpeed(0);
-        setEta('Calculating...');
-
         try {
-            const duration = await getDuration(inputPath);
-            const parentDir = await dirname(inputPath);
-
             let endName = '';
             operation === 'reencode' ? endName = 'reencoded' : endName = operation + 'ed';
 
             // Generate a unique output path using the utility function to prevent file collision
-            const outputPath = await getOutputFileName(inputPath, parentDir, `_${endName}`, outputFormat);
+            const outputPath = await getOutputFileName(inputPath, `_${endName}`, outputFormat);
 
             let args: string[] = [];
-            let command: Command<string>;
+            let sidecarPath: string;
             if (inputFileType === 'image') {
                 console.log('Calling buildImageArgs')
 
@@ -122,7 +107,7 @@ export default function HomePage() {
                     quality: Number(crf)
                 });
 
-                command = Command.sidecar('binaries/imageProcessor', args);
+                sidecarPath = 'binaries/imageProcessor';
             } else {
                 console.log('Calling buildMediaArgs')
 
@@ -137,44 +122,19 @@ export default function HomePage() {
                     crf: Number(crf)
                 });
 
-                command = Command.sidecar('binaries/mediaProcessor', args);
+                sidecarPath = 'binaries/mediaProcessor';
             }
 
             console.log('Running operation:', { inputPath, operation, outputFormat, compressionMode, preset, crf });
             console.log('Executing with args:', args);
 
-            command.stderr.on('data', (line) => {
-                console.log('MediaProcessor stderr:', line);
-                if (line.includes('time=')) {
-                    const p = extractProgress(duration, line) || 0;
-                    setProgress(p);
-
-                    if (line.includes('speed=')) {
-                        const extractedSpeed = extractSpeed(line) || 0;
-                        setSpeed(extractedSpeed);
-
-                        const calculatedEta = calculateEta(p, extractedSpeed, duration);
-                        setEta(calculatedEta);
-                        console.log('extractedSpeed - ', extractedSpeed, ' ETA: ', calculatedEta)
-                    }
-                }
+            await runSingleJob({
+                inputPath,
+                args,
+                sidecarPath: sidecarPath
             });
-
-            command.on('close', (data) => {
-                setIsProcessing(false);
-                if (data.code === 0) {
-                    setProgress(100);
-                    setSpeed(0);
-                    setEta('0h 0m 0s');
-                    notifications.show({ title: 'Success', message: 'Operation completed successfully!', color: 'green' });
-                } else {
-                    notifications.show({ title: 'Error', message: `Process failed with code ${data.code}`, color: 'red' });
-                }
-            });
-
-            await command.spawn();
         } catch (err) {
-            setIsProcessing(false);
+            resetJobState();
             notifications.show({ title: 'Error', message: String(err), color: 'red' });
         }
     }

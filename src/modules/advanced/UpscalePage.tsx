@@ -2,16 +2,12 @@ import { ActionIcon, Alert, Button, Center, Divider, Group, Paper, Progress, Sel
 import { notifications } from '@mantine/notifications';
 import { IconAlertTriangle, IconArrowRight, IconAspectRatio, IconHelp } from '@tabler/icons-react';
 import { invoke } from '@tauri-apps/api/core';
-import { basename, dirname } from '@tauri-apps/api/path';
+import { basename } from '@tauri-apps/api/path';
 import { open } from '@tauri-apps/plugin-dialog';
-import { Command } from '@tauri-apps/plugin-shell';
 import { useEffect, useState } from 'react';
 import { scaleOptions, upscaleQualityOptions, videoFormats } from '../../constants/mediaOptions';
+import { useMediaJobRunner } from '../../hooks/useMediaJobRunner';
 import { buildUpscaleArgs } from '../../services/upscaleServices';
-import { calculateEta } from '../../utils/calculateEta';
-import { extractProgress } from '../../utils/extractProgress';
-import { extractSpeed } from '../../utils/extractSpeed';
-import { getDuration } from '../../utils/getDuration';
 import { getOutputFileName } from '../../utils/getOutputFileName';
 
 export function UpscalePage() {
@@ -21,10 +17,7 @@ export function UpscalePage() {
     const [qv, setQv] = useState<number>(50);
     const [encoder, setEncoder] = useState<string | null>(null);
 
-    const [progress, setProgress] = useState<number>(0);
-    const [_, setSpeed] = useState<number>(0);
-    const [eta, setEta] = useState<string>('N/A');
-    const [isProcessing, setIsProcessing] = useState<boolean>(false);
+    const { isProcessing, progress, eta, runSingleJob, resetJobState } = useMediaJobRunner();
 
     useEffect(() => {
         const getBestEncoder = async () => {
@@ -66,17 +59,8 @@ export function UpscalePage() {
             return;
         }
 
-        setIsProcessing(true);
-        setProgress(0);
-        setSpeed(0);
-        setEta('Calculating...');
-
         try {
-            const duration = await getDuration(inputPath);
-            const parentDir = await dirname(inputPath);
-
-            // Generate a unique output path using the utility function to prevent file collision
-            const outputPath = await getOutputFileName(inputPath, parentDir, '_upscaled');
+            const outputPath = await getOutputFileName(inputPath, '_upscaled');
 
             console.log('Output path - ', outputPath);
 
@@ -90,41 +74,15 @@ export function UpscalePage() {
 
             console.log('Built upscale arguments - ', args)
 
-            const command = Command.sidecar('binaries/mediaProcessor', args);
-
-            command.stderr.on('data', (line) => {
-                console.log('MediaProcessor stderr:', line);
-                if (line.includes('time=')) {
-                    const p = extractProgress(duration, line) || 0;
-                    setProgress(p);
-
-                    if (line.includes('speed=')) {
-                        const extractedSpeed = extractSpeed(line) || 0;
-                        setSpeed(extractedSpeed);
-
-                        const calculatedEta = calculateEta(p, extractedSpeed, duration);
-                        setEta(calculatedEta);
-                        console.log('extractedSpeed - ', extractedSpeed, ' ETA: ', calculatedEta)
-                    }
-                }
+            await runSingleJob({
+                inputPath,
+                args,
+                sidecarPath: 'binaries/mediaProcessor',
+                successMessage: 'Upscale completed successfully!'
             });
-
-            command.on('close', (data) => {
-                setIsProcessing(false);
-                if (data.code === 0) {
-                    setProgress(100);
-                    setSpeed(0);
-                    setEta('0h 0m 0s');
-                    notifications.show({ title: 'Success', message: 'Operation completed successfully!', color: 'green' });
-                } else {
-                    notifications.show({ title: 'Error', message: `Process failed with code ${data.code}`, color: 'red' });
-                }
-            });
-
-            await command.spawn();
 
         } catch (err) {
-            setIsProcessing(false);
+            resetJobState();
             notifications.show({ title: 'Error', message: String(err), color: 'red' });
         }
     }
@@ -147,7 +105,7 @@ export function UpscalePage() {
                         </Button>
                     </Stack>
                     <IconArrowRight size={22} style={{ marginBottom: 10 }} />
-                    
+
                     {/* Scale select */}
                     <Select
                         label='Scale' placeholder='Choose resolution'

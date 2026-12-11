@@ -11,16 +11,12 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconArrowRight, IconPhoto, IconPlayerPlay } from '@tabler/icons-react';
-import { basename, dirname, extname } from '@tauri-apps/api/path';
+import { basename, extname } from '@tauri-apps/api/path';
 import { open } from '@tauri-apps/plugin-dialog';
-import { Command } from '@tauri-apps/plugin-shell';
 import { useState } from 'react';
 import { audioFormats } from '../../constants/mediaOptions';
+import { useMediaJobRunner } from '../../hooks/useMediaJobRunner';
 import { buildThumbnailArgs } from '../../services/thumbnailServices';
-import { calculateEta } from '../../utils/calculateEta';
-import { extractProgress } from '../../utils/extractProgress';
-import { extractSpeed } from '../../utils/extractSpeed';
-import { getDuration } from '../../utils/getDuration';
 import { getOutputFileName } from '../../utils/getOutputFileName';
 import { selectInputFile } from '../../utils/selectInputFile';
 
@@ -42,10 +38,7 @@ export function ThumbnailPage() {
     const [imagePath, setImagePath] = useState<string>(''); // For setting thumbnail/artwork
     const [imageFileName, setImageFileName] = useState<string>('');
 
-    const [isProcessing, setIsProcessing] = useState<boolean>(false);
-    const [progress, setProgress] = useState<number>(0);
-    const [_, setSpeed] = useState<number>(0);
-    const [eta, setEta] = useState<string>('Calculating...');
+    const { isProcessing, progress, eta, runSingleJob, resetJobState } = useMediaJobRunner();
 
     const handleSelectInputFile = async () => {
         const selected = await selectInputFile({ mediaType: ['audio', 'video'] });
@@ -86,16 +79,7 @@ export function ThumbnailPage() {
             return;
         }
 
-        setIsProcessing(true);
-        setProgress(0);
-        setSpeed(0);
-        setEta('Calculating...');
-
         try {
-            // For duration-based progress calculation if input is video/audio
-            const duration = isAudioFile ? 5.0 : await getDuration(inputPath);
-            const parentDir = await dirname(inputPath);
-
             // Determine output path & extension
             let suffix = 'thumbnail';
             let targetExt = fileExt;
@@ -108,7 +92,7 @@ export function ThumbnailPage() {
             }
 
             // Generate a unique output path with collision handling and custom extension support
-            const outputPath = await getOutputFileName(inputPath, parentDir, `_${suffix}`, targetExt);
+            const outputPath = await getOutputFileName(inputPath, `_${suffix}`, targetExt);
             console.log('Thumbnail Output Path - ', outputPath);
 
             const args = buildThumbnailArgs({
@@ -121,42 +105,17 @@ export function ThumbnailPage() {
             });
 
             console.log('Built thumbnail arguments - ', args);
-
-            const command = Command.sidecar('binaries/mediaProcessor', args);
-
-            command.stderr.on('data', (line) => {
-                console.log('MediaProcessor stderr:', line);
-                if (line.includes('time=')) {
-                    const p = extractProgress(duration, line) || 0;
-                    setProgress(p);
-
-                    if (line.includes('speed=')) {
-                        const extractedSpeed = extractSpeed(line) || 0;
-                        setSpeed(extractedSpeed);
-
-                        const calculatedEta = calculateEta(p, extractedSpeed, duration);
-                        setEta(calculatedEta);
-                        console.log('extractedSpeed - ', extractedSpeed, ' ETA: ', calculatedEta)
-                    }
-                }
+            await runSingleJob({
+                inputPath,
+                args,
+                sidecarPath: 'binaries/mediaProcessor',
+                successMessage: operation === 'get-thumbnail' ?
+                    'Thumbnail extracted successfully!' :
+                    'Thumbnail embedded successfully!'
             });
-
-            command.on('close', (data) => {
-                setIsProcessing(false);
-                if (data.code === 0) {
-                    setProgress(100);
-                    setSpeed(0);
-                    setEta('0h 0m 0s');
-                    notifications.show({ title: 'Success', message: 'Thumbnail operation completed successfully!', color: 'green' });
-                } else {
-                    notifications.show({ title: 'Error', message: `Process failed with code ${data.code}`, color: 'red' });
-                }
-            });
-
-            await command.spawn();
 
         } catch (err) {
-            setIsProcessing(false);
+            resetJobState();
             notifications.show({ title: 'Error', message: String(err), color: 'red' });
         }
     };

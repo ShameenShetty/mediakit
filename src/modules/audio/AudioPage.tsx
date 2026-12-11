@@ -1,15 +1,11 @@
 import { Button, Center, Divider, Group, NumberInput, Paper, Progress, Select, Stack, Text, Title, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconArrowRight, IconHelp, IconMusic } from '@tabler/icons-react';
-import { basename, dirname, extname } from '@tauri-apps/api/path';
-import { Command } from '@tauri-apps/plugin-shell';
+import { basename, extname } from '@tauri-apps/api/path';
 import { useState } from 'react';
 import { audioFormats, audioToolkitOperations } from '../../constants/mediaOptions';
+import { useMediaJobRunner } from '../../hooks/useMediaJobRunner';
 import { buildAudioArgs } from '../../services/audioToolkitServices';
-import { calculateEta } from '../../utils/calculateEta';
-import { extractProgress } from '../../utils/extractProgress';
-import { extractSpeed } from '../../utils/extractSpeed';
-import { getDuration } from '../../utils/getDuration';
 import { getOutputFileName } from '../../utils/getOutputFileName';
 import { selectInputFile } from '../../utils/selectInputFile';
 
@@ -21,10 +17,7 @@ export function AudioPage() {
     const [volumeMultiplier, setVolumeMultiplier] = useState<number | ''>(1.0);
     const [isAudioFile, setIsAudioFile] = useState<boolean>(false);
 
-    const [progress, setProgress] = useState<number>(0);
-    const [_, setSpeed] = useState<number>(0);
-    const [eta, setEta] = useState<string>('N/A');
-    const [isProcessing, setIsProcessing] = useState<boolean>(false);
+    const { isProcessing, progress, eta, runSingleJob, resetJobState } = useMediaJobRunner();
 
     async function handleSelectInputFile() {
         const selected = await selectInputFile({ mediaType: ['audio', 'video'] });
@@ -54,16 +47,7 @@ export function AudioPage() {
             return;
         }
 
-        setIsProcessing(true);
-        setProgress(0);
-        setSpeed(0);
-        setEta('Calculating...');
-
         try {
-            const duration = await getDuration(inputPath);
-            const parentDir = await dirname(inputPath);
-
-            // Determine output suffix and container based on operation
             let suffix = 'processed';
             let targetExt = fileExt;
 
@@ -77,8 +61,7 @@ export function AudioPage() {
                 suffix = 'muted';
             }
 
-            // Generate a unique output path with collision handling and custom extension support
-            const outputPath = await getOutputFileName(inputPath, parentDir, `_${suffix}`, targetExt);
+            const outputPath = await getOutputFileName(inputPath, `_${suffix}`, targetExt);
             console.log('Output path - ', outputPath);
 
             const args = buildAudioArgs({
@@ -91,41 +74,15 @@ export function AudioPage() {
 
             console.log('Built audio arguments - ', args);
 
-            const command = Command.sidecar('binaries/mediaProcessor', args);
-
-            command.stderr.on('data', (line) => {
-                console.log('MediaProcessor stderr:', line);
-                if (line.includes('time=')) {
-                    const p = extractProgress(duration, line) || 0;
-                    setProgress(p);
-
-                    if (line.includes('speed=')) {
-                        const extractedSpeed = extractSpeed(line) || 0;
-                        setSpeed(extractedSpeed);
-
-                        const calculatedEta = calculateEta(p, extractedSpeed, duration);
-                        setEta(calculatedEta);
-                        console.log('extractedSpeed - ', extractedSpeed, ' ETA: ', calculatedEta);
-                    }
-                }
+            await runSingleJob({
+                inputPath,
+                args,
+                sidecarPath: 'binaries/mediaProcessor',
+                successMessage: 'Audio operation completed successfully!'
             });
-
-            command.on('close', (data) => {
-                setIsProcessing(false);
-                if (data.code === 0) {
-                    setProgress(100);
-                    setSpeed(0);
-                    setEta('0h 0m 0s');
-                    notifications.show({ title: 'Success', message: 'Audio operation completed successfully!', color: 'green' });
-                } else {
-                    notifications.show({ title: 'Error', message: `Process failed with code ${data.code}`, color: 'red' });
-                }
-            });
-
-            await command.spawn();
 
         } catch (err) {
-            setIsProcessing(false);
+            resetJobState();
             notifications.show({ title: 'Error', message: String(err), color: 'red' });
         }
     }
