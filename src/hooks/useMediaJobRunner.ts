@@ -26,7 +26,8 @@ export const useMediaJobRunner = () => {
         setIsProcessing(false);
     }, []);
 
-    const runSingleJob = useCallback(async ({ inputPath,
+    const runSingleJob = useCallback(async ({
+        inputPath,
         args,
         sidecarPath,
         successMessage = 'Job completed successfully!'
@@ -52,7 +53,7 @@ export const useMediaJobRunner = () => {
 
                         const calculatedEta = calculateEta(p, extractedSpeed, duration);
                         setEta(calculatedEta);
-                        console.log('extractedSpeed - ', extractedSpeed, ' ETA: ', calculatedEta)
+                        console.log('extractedSpeed - ', extractedSpeed, ' ETA: ', calculatedEta);
                     }
                 }
             });

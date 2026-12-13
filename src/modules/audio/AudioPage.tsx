@@ -55,13 +55,16 @@ export function AudioPage() {
                 suffix = 'extracted';
                 targetExt = 'm4a'; // Extract audio into standard m4a container
             } else if (operation === 'boost-shrink') {
-                if (Number(volumeMultiplier) > 1) suffix = 'volBoosted';
-                else suffix = 'volReduced';
+                suffix = Number(volumeMultiplier) > 1 ? 'volBoosted' : 'volReduced';
             } else if (operation === 'mute') {
                 suffix = 'muted';
             }
 
-            const outputPath = await getOutputFileName(inputPath, `_${suffix}`, targetExt);
+            const outputPath = await getOutputFileName({
+                inputPath,
+                suffix: `_${suffix}`,
+                targetExt,
+            });
             console.log('Output path - ', outputPath);
 
             const args = buildAudioArgs({

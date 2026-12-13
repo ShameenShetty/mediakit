@@ -9,12 +9,17 @@ import { exists } from '@tauri-apps/plugin-fs';
  * @param suffix Modifier inserted before the extension (e.g., '_extracted').
  * @param targetExt Optional new file extension (e.g., 'm4a'). If omitted, uses input extension.
  */
-export async function getOutputFileName(
-    inputPath: string,
-    outputDir?: string,
-    suffix: string = '_processed',
-    targetExt?: string
-): Promise<string> {
+export async function getOutputFileName({
+    inputPath,
+    outputDir,
+    suffix = '_processed',
+    targetExt,
+}: {
+    inputPath: string;
+    outputDir?: string;
+    suffix?: string;
+    targetExt?: string;
+}): Promise<string> {
     const targetDir = outputDir ?? (await dirname(inputPath));
     const normalizedPath = inputPath.replace(/\\/g, '/');
     const fileNameWithExt = normalizedPath.split('/').pop() || 'output';

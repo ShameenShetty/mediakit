@@ -86,11 +86,16 @@ export default function HomePage() {
         }
 
         try {
-            let endName = '';
-            operation === 'reencode' ? endName = 'reencoded' : endName = operation + 'ed';
+            let suffix = '';
+            operation === 'reencode' ? suffix = 'reencoded' : suffix = operation + 'ed';
 
             // Generate a unique output path using the utility function to prevent file collision
-            const outputPath = await getOutputFileName(inputPath, `_${endName}`, outputFormat);
+            const outputPath = await getOutputFileName({
+                inputPath,
+                suffix: `_${suffix}`,
+                targetExt: outputFormat
+            });
+            console.log('output path - ', outputPath)
 
             let args: string[] = [];
             let sidecarPath: string;

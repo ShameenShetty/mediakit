@@ -14,7 +14,7 @@ import { IconArrowRight, IconPhoto, IconPlayerPlay } from '@tabler/icons-react';
 import { basename, extname } from '@tauri-apps/api/path';
 import { open } from '@tauri-apps/plugin-dialog';
 import { useState } from 'react';
-import { audioFormats } from '../../constants/mediaOptions';
+import { audioFormats, imageFormats } from '../../constants/mediaOptions';
 import { useMediaJobRunner } from '../../hooks/useMediaJobRunner';
 import { buildThumbnailArgs } from '../../services/thumbnailServices';
 import { getOutputFileName } from '../../utils/getOutputFileName';
@@ -58,7 +58,7 @@ export function ThumbnailPage() {
     const handleSelectImageFile = async () => {
         const selected = await open({
             multiple: false,
-            filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png'] }]
+            filters: [{ name: 'Images', extensions: imageFormats }]
         });
 
         if (selected && typeof selected === 'string') {
@@ -92,7 +92,11 @@ export function ThumbnailPage() {
             }
 
             // Generate a unique output path with collision handling and custom extension support
-            const outputPath = await getOutputFileName(inputPath, `_${suffix}`, targetExt);
+            const outputPath = await getOutputFileName({
+                inputPath,
+                suffix: `_${suffix}`,
+                targetExt,
+            });
             console.log('Thumbnail Output Path - ', outputPath);
 
             const args = buildThumbnailArgs({

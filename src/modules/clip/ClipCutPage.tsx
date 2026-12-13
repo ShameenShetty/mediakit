@@ -88,7 +88,11 @@ export function ClipCutPage() {
             const parentDir = await dirname(inputPath);
 
             // Generate a unique output path using the utility function to prevent file collision
-            const outputPath = await getOutputFileName(inputPath, parentDir, '_clipped');
+            const outputPath = await getOutputFileName({
+                inputPath,
+                outputDir: parentDir,
+                suffix: '_clipped',
+            });
             console.log('Clip Output Path - ', outputPath);
 
             const args = buildClipArgs({

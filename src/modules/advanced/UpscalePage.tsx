@@ -52,7 +52,10 @@ export function UpscalePage() {
         }
 
         try {
-            const outputPath = await getOutputFileName(inputPath, '_upscaled');
+            const outputPath = await getOutputFileName({
+                inputPath,
+                suffix: '_upscaled',
+            });
 
             console.log('Output path - ', outputPath);
 
