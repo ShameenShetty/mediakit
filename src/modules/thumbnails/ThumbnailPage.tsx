@@ -14,7 +14,7 @@ import { IconArrowRight, IconPhoto, IconPlayerPlay } from '@tabler/icons-react';
 import { basename, extname } from '@tauri-apps/api/path';
 import { open } from '@tauri-apps/plugin-dialog';
 import { useState } from 'react';
-import { audioFormats, imageFormats } from '../../constants/mediaOptions';
+import { audioFormats } from '../../constants/mediaOptions';
 import { useMediaJobRunner } from '../../hooks/useMediaJobRunner';
 import { buildThumbnailArgs } from '../../services/thumbnailServices';
 import { getOutputFileName } from '../../utils/getOutputFileName';
@@ -58,7 +58,7 @@ export function ThumbnailPage() {
     const handleSelectImageFile = async () => {
         const selected = await open({
             multiple: false,
-            filters: [{ name: 'Images', extensions: imageFormats }]
+            filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png',] }]
         });
 
         if (selected && typeof selected === 'string') {

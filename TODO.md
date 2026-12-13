@@ -99,3 +99,7 @@ Tracked technical debt, architectural optimizations, and future enhancements acr
 - **Local ML Upscaling Model Downloads**
   - Implement dynamic prompt and downloader for optional lightweight ML upscaling models (e.g., Real-ESRGAN, Compact ONNX models around 1–2 GB).
   - Support choice between fast GPU/CPU hardware acceleration pipelines and high-quality neural upscaling for both static images and video files.
+
+## 📄 `ThumbnailPage.tsx`
+
+- **Support any cover image format when setting thumbnails**: `handleSelectImageFile` currently bypasses `selectInputFile` and hardcodes `['jpg', 'jpeg', 'png']` via `open()`, failing on formats like `.webp` and `.avif`. Instead of forcing users to manually convert cover images in `HomePage` first, add a helper that converts unsupported formats via ImageMagick (`magick`) to `.jpg` and returns the temporary path and filename so any selected image can be embedded directly.
