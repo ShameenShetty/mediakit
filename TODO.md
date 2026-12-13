@@ -2,6 +2,18 @@
 
 Tracked technical debt, architectural optimizations, and future enhancements across the MediaKit codebase.
 
+## 📁 Expanded Format & Codec Support
+
+- **Audio Formats (`mediaProcessor` / FFmpeg)**
+  - **Lossless Archiving (`flac`):** Add `.flac` to `audioFormats` for compressed lossless audio extraction and conversion alongside uncompressed `.wav`.
+  - **Additional Web & Stream Formats (`ogg`, `aac`):** Support Ogg Vorbis (`.ogg`) and raw ADTS `.aac` outputs mapped cleanly to existing quality presets.
+
+- **Image Formats (`imageProcessor` / ImageMagick & Rust `image`)**
+  - **App Icons & Favicons (`ico`):** Support multi-resolution `.ico` generation from PNG/JPG/WebP inputs for web and desktop development workflows.
+  - **Uncompressed & Print Formats (`bmp`, `tiff`):** Add `.bmp` and `.tiff` support for converting raw scanner/OS bitmap exports into compressed web formats (`.avif`, `.webp`, `.jpg`).
+
+---
+
 ## 🌐 Global & App-Wide UX (`App.tsx` / Tauri Shell)
 
 - **Native Window Drag-and-Drop**

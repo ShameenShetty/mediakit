@@ -6,10 +6,12 @@ Future milestones and planned architectural enhancements for MediaKit:
 <!--  -->
 ## 🌄 Image Module (Extensions)
 
-- **Dedicated Images Workspace:** Create a standalone sidebar module powered by `imageProcessor` (ImageMagick) for visual and batch image workflows beyond basic format conversion.
-- **Spatial Transforms & Watermarking:** Add quick, non-technical controls for cropping, rotating, flipping, resizing/downscaling, and overlaying custom text or image watermarks.
-- **Filters & Visual Adjustments:** Provide straightforward presets for brightness, contrast, saturation, sharpening, and grayscale/blur effects.
-- **Modern Format & Lossless Optimization:** Support full WebP, AVIF, PNG, and JPEG encoding pipelines with metadata stripping (`-strip`) and smart compression presets.
+- **Native Rust Image Pipeline (Migrate off ImageMagick):** Replace the `imageProcessor` (`magick`) sidecar with native Rust crates (`image` for core decoding, AVIF/JPEG/PNG encoding, and `imageops` transforms; `webp` for lossy WebP compression; `imageproc` + `ab_glyph` for text rendering; `fast_image_resize` for high-speed SIMD resizing).
+- **Dedicated Images Workspace:** Create a standalone sidebar module powered by the native Rust backend for visual and batch image workflows beyond basic format conversion.
+- **Spatial Transforms & Watermarking:** Add quick, non-technical controls for cropping, rotating, flipping, resizing/downscaling, and overlaying custom text (`imageproc`) or image watermarks (`imageops::overlay`).
+- **Filters & Visual Adjustments:** Provide straightforward presets for brightness, contrast, saturation, sharpening, and grayscale/blur effects using `image::imageops`.
+- **Modern Format & Lossless Optimization:** Support full WebP (`webp` crate), AVIF, PNG, and JPEG encoding pipelines with automatic metadata stripping and smart compression presets mapped to UI quality/effort controls.
+
 
 
 <!--  -->
