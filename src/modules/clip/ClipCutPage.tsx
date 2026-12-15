@@ -10,23 +10,20 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconArrowRight, IconPlayerPlay, IconScissors } from '@tabler/icons-react';
-import { basename, dirname, extname } from '@tauri-apps/api/path';
+import { dirname } from '@tauri-apps/api/path';
 import { Command } from '@tauri-apps/plugin-shell';
 import { useState } from 'react';
-import { audioFormats } from '../../constants/mediaOptions';
+import { useMediaSelection } from '../../hooks/useMediaSelection';
 import { buildClipArgs } from '../../services/clipToolkitServices';
 import { calculateEta } from '../../utils/calculateEta';
 import { extractProgress } from '../../utils/extractProgress';
 import { extractSpeed } from '../../utils/extractSpeed';
 import { getDuration } from '../../utils/getDuration';
 import { getOutputFileName } from '../../utils/getOutputFileName';
-import { selectInputFile } from '../../utils/selectInputFile';
 import { formatSecondsToTimecode, parseTimeToSeconds } from '../../utils/timeParser';
 
 export function ClipCutPage() {
-    const [inputPath, setInputPath] = useState<string>('');
-    const [fileName, setFileName] = useState<string>('');
-    const [isAudioFile, setIsAudioFile] = useState<boolean>(false);
+    const { inputPath, fileName, inputFileType, selectFiles } = useMediaSelection();
     const [fileDuration, setFileDuration] = useState<number>(0);
 
     // Clip timing parameters
@@ -44,19 +41,13 @@ export function ClipCutPage() {
     const [eta, setEta] = useState<string>('Calculating...');
 
     const handleSelectInputFile = async () => {
-        const selected = await selectInputFile({ mediaType: ['audio', 'video'] });
+        const selected = await selectFiles({ mediaTypes: ['audio', 'video'] });
 
-        if (selected && typeof selected === 'string') {
-            setInputPath(selected);
-            const name = await basename(selected);
-            const ext = (await extname(selected)).toLowerCase();
-
-            setFileName(name);
-            const isAudio = audioFormats.includes(ext);
-            setIsAudioFile(isAudio);
+        if (selected) {
+            const { path: nextPath } = selected;
 
             try {
-                const duration = await getDuration(selected);
+                const duration = await getDuration(nextPath);
                 setFileDuration(duration);
                 setStartTimeStr('0');
                 setEndTimeStr(Math.min(duration, 10).toString());
@@ -95,6 +86,7 @@ export function ClipCutPage() {
             });
             console.log('Clip Output Path - ', outputPath);
 
+            const isAudioFile = (inputFileType === 'audio')
             const args = buildClipArgs({
                 inputPath,
                 outputPath,

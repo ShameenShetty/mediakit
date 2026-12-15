@@ -11,14 +11,13 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconArrowRight, IconPhoto, IconPlayerPlay } from '@tabler/icons-react';
-import { basename, extname } from '@tauri-apps/api/path';
+import { basename } from '@tauri-apps/api/path';
 import { open } from '@tauri-apps/plugin-dialog';
 import { useState } from 'react';
-import { audioFormats } from '../../constants/mediaOptions';
 import { useMediaJobRunner } from '../../hooks/useMediaJobRunner';
+import { useMediaSelection } from '../../hooks/useMediaSelection';
 import { buildThumbnailArgs } from '../../services/thumbnailServices';
 import { getOutputFileName } from '../../utils/getOutputFileName';
-import { selectInputFile } from '../../utils/selectInputFile';
 
 const thumbnailOperations = [
     { value: 'get-thumbnail', label: 'Get Thumbnail (Extract)' },
@@ -26,11 +25,7 @@ const thumbnailOperations = [
 ];
 
 export function ThumbnailPage() {
-    const [inputPath, setInputPath] = useState<string>('');
-    const [fileName, setFileName] = useState<string>('');
-    const [fileExt, setFileExt] = useState<string>('');
-    const [isAudioFile, setIsAudioFile] = useState<boolean>(false);
-
+    const { inputPath, fileName, fileExt, inputFileType, selectFiles } = useMediaSelection();
     const [operation, setOperation] = useState<string>('get-thumbnail');
 
     // Conditional state parameters
@@ -41,18 +36,7 @@ export function ThumbnailPage() {
     const { isProcessing, progress, eta, runSingleJob, resetJobState } = useMediaJobRunner();
 
     const handleSelectInputFile = async () => {
-        const selected = await selectInputFile({ mediaType: ['audio', 'video'] });
-
-        if (selected && typeof selected === 'string') {
-            setInputPath(selected);
-            const name = await basename(selected);
-            const ext = (await extname(selected)).toLowerCase();
-
-            setFileName(name);
-            setFileExt(ext);
-            const isAudio = audioFormats.includes(ext);
-            setIsAudioFile(isAudio);
-        }
+        await selectFiles({ mediaTypes: ['audio', 'video'] });
     };
 
     const handleSelectImageFile = async () => {
@@ -99,6 +83,7 @@ export function ThumbnailPage() {
             });
             console.log('Thumbnail Output Path - ', outputPath);
 
+            const isAudioFile = (inputFileType === 'audio');
             const args = buildThumbnailArgs({
                 inputPath,
                 outputPath,
@@ -170,7 +155,7 @@ export function ThumbnailPage() {
                                 value={timestamp}
                                 onChange={(e) => setTimestamp(e.currentTarget.value)}
                                 placeholder='00:00:01'
-                                disabled={isAudioFile} // Audio files don't need timestamp scraping
+                                disabled={inputFileType === 'audio'} // Audio files don't need timestamp scraping
                             />
                         ) : (
                             <Button

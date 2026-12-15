@@ -1,39 +1,27 @@
 import { Button, Center, Divider, Group, NumberInput, Paper, Progress, Select, Stack, Text, Title, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconArrowRight, IconHelp, IconMusic } from '@tabler/icons-react';
-import { basename, extname } from '@tauri-apps/api/path';
 import { useState } from 'react';
-import { audioFormats, audioToolkitOperations } from '../../constants/mediaOptions';
+import { audioToolkitOperations } from '../../constants/mediaOptions';
 import { useMediaJobRunner } from '../../hooks/useMediaJobRunner';
+import { useMediaSelection } from '../../hooks/useMediaSelection';
 import { buildAudioArgs } from '../../services/audioToolkitServices';
 import { getOutputFileName } from '../../utils/getOutputFileName';
-import { selectInputFile } from '../../utils/selectInputFile';
 
 export function AudioPage() {
-    const [inputPath, setInputPath] = useState<string | null>(null);
-    const [fileName, setFileName] = useState<string>('');
-    const [fileExt, setFileExt] = useState<string>('');
+    const { inputPath, fileName, fileExt, inputFileType, selectFiles } = useMediaSelection();
     const [operation, setOperation] = useState<typeof audioToolkitOperations[number]['value']>('extract');
     const [volumeMultiplier, setVolumeMultiplier] = useState<number | ''>(1.0);
-    const [isAudioFile, setIsAudioFile] = useState<boolean>(false);
 
     const { isProcessing, progress, eta, runSingleJob, resetJobState } = useMediaJobRunner();
 
     async function handleSelectInputFile() {
-        const selected = await selectInputFile({ mediaType: ['audio', 'video'] });
+        const selected = await selectFiles({ mediaTypes: ['audio', 'video'] });
 
-        if (selected && typeof selected === 'string') {
-            setInputPath(selected);
-            const name = await basename(selected);
-            const ext = (await extname(selected)).toLowerCase();
-
-            setFileName(name);
-            setFileExt(ext);
-            const isAudio = audioFormats.includes(ext);
-            setIsAudioFile(isAudio);
-
+        if (selected) {
+            const isAudioFile = (inputFileType === 'audio');
             // Reset operation to a safe default if the current operation is invalid for the new file type
-            if (isAudio) {
+            if (isAudioFile) {
                 setOperation('boost-shrink'); // Audio only supports boost-shrink now
             } else {
                 setOperation('extract'); // Default for video files
@@ -67,6 +55,7 @@ export function AudioPage() {
             });
             console.log('Output path - ', outputPath);
 
+            const isAudioFile = (inputFileType === 'audio');
             const args = buildAudioArgs({
                 inputPath: inputPath,
                 outputPath: outputPath,
@@ -112,7 +101,7 @@ export function AudioPage() {
                     <Select
                         label="Operation"
                         w={140}
-                        data={isAudioFile ? audioToolkitOperations
+                        data={(inputFileType === 'audio') ? audioToolkitOperations
                             .filter(op => op.value === 'boost-shrink') : audioToolkitOperations}
                         value={operation}
                         onChange={(val) => val && setOperation(val as any)}

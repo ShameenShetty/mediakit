@@ -14,23 +14,18 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconArrowRight, IconFileMusic, IconHelp } from '@tabler/icons-react';
-import { basename, extname } from '@tauri-apps/api/path';
 import { useState } from 'react';
-import { audioFormats, compressionPresets, encodingEffort, imageFormats, inputFileTypes, operations, outputQualityOptions, videoFormats } from '../../constants/mediaOptions';
+import { audioFormats, compressionPresets, encodingEffort, imageFormats, operations, outputQualityOptions, videoFormats } from '../../constants/mediaOptions';
 import { useMediaJobRunner } from '../../hooks/useMediaJobRunner';
+import { useMediaSelection } from '../../hooks/useMediaSelection';
 import { buildImageArgs } from '../../services/imageProcessorServices';
 import { buildMediaArgs } from '../../services/mediaProcessorServices';
-import { checkWebmType } from '../../utils/checkWebmType';
-import { getInputFileType } from '../../utils/getInputFileType';
 import { getOutputFileName } from '../../utils/getOutputFileName';
-import { selectInputFile } from '../../utils/selectInputFile';
 
 export default function HomePage() {
-    const [inputPath, setInputPath] = useState<string | null>(null);
-    const [fileName, setFileName] = useState<string>('');
-    const [fileExt, setFileExt] = useState<string>('');
-    const [inputFileType, setInputFileType] = useState<inputFileTypes>('audio');
-
+    const { inputPath, fileName, fileExt, inputFileType, selectFiles } = useMediaSelection();
+    const { isProcessing, progress, eta, runSingleJob, resetJobState } = useMediaJobRunner();
+    
     const [operation, setOperation] = useState<string>('convert');
     const [outputFormat, setOutputFormat] = useState<string>('mp4');
     const [compressionMode, setCompressionMode] = useState<string>('balanced');
@@ -39,43 +34,28 @@ export default function HomePage() {
     const [preset, setPreset] = useState<string>('medium');
     const [crf, setCrf] = useState('23');
 
-    const { isProcessing, progress, eta, runSingleJob, resetJobState } = useMediaJobRunner();
-
     async function handleSelectInputFile() {
-        const selected = await selectInputFile({ mediaType: ['all'] });
+        const selected = await selectFiles({ mediaTypes: ['all'] });
+        if (!selected) return;
 
-        if (selected && typeof selected === 'string') {
-            setInputPath(selected);
-            const name = await basename(selected);
-            const ext = (await extname(selected)).toLowerCase();
+        const { fileExt: nextExt, inputFileType: nextType } = selected;
 
-            const fileType = ext === 'webm'
-                ? await checkWebmType(selected)
-                : getInputFileType(ext);
-
-            if (fileType === -1) {
-                notifications.show({
-                    title: 'Invalid WebM File',
-                    message: `"${name}" is corrupted or not a valid WebM audio/video file.`,
-                    color: 'red',
-                });
-                return;
-            }
-
-            setFileName(name);
-            setFileExt(ext);
-
-            setInputFileType(fileType);
-
-            if (operation === 'reencode' || operation === 'compress') {
-                setOutputFormat(ext);
-            } else {
-                // Default convert target
-                setOutputFormat(fileType === 'audio' ? (ext === 'mp3' ? 'm4a' : 'mp3') :
-                    fileType === 'video' ? (ext === 'mp4' ? 'mkv' : 'mp4') :
-                        (ext === 'jpg' ? 'png' : 'jpg')
-                );
-            }
+        if (operation === 'reencode' || operation === 'compress') {
+            setOutputFormat(nextExt);
+        } else {
+            setOutputFormat(
+                nextType === 'audio'
+                    ? nextExt === 'mp3'
+                        ? 'm4a'
+                        : 'mp3'
+                    : nextType === 'video'
+                        ? nextExt === 'mp4'
+                            ? 'mkv'
+                            : 'mp4'
+                        : nextExt === 'jpg'
+                            ? 'png'
+                            : 'jpg'
+            );
         }
     }
 

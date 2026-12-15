@@ -2,17 +2,15 @@ import { ActionIcon, Alert, Button, Center, Divider, Group, Paper, Progress, Sel
 import { notifications } from '@mantine/notifications';
 import { IconAlertTriangle, IconArrowRight, IconAspectRatio, IconHelp } from '@tabler/icons-react';
 import { invoke } from '@tauri-apps/api/core';
-import { basename } from '@tauri-apps/api/path';
 import { useEffect, useState } from 'react';
 import { scaleOptions, upscaleQualityOptions } from '../../constants/mediaOptions';
 import { useMediaJobRunner } from '../../hooks/useMediaJobRunner';
+import { useMediaSelection } from '../../hooks/useMediaSelection';
 import { buildUpscaleArgs } from '../../services/upscaleServices';
 import { getOutputFileName } from '../../utils/getOutputFileName';
-import { selectInputFile } from '../../utils/selectInputFile';
 
 export function UpscalePage() {
-    const [inputPath, setInputPath] = useState<string | null>(null);
-    const [fileName, setFileName] = useState<string>('');
+    const { inputPath, fileName, selectFiles } = useMediaSelection();
     const [scale, setScale] = useState<typeof scaleOptions[number]['value']>('2560:1440');
     const [qv, setQv] = useState<number>(50);
     const [encoder, setEncoder] = useState<string | null>(null);
@@ -32,17 +30,7 @@ export function UpscalePage() {
     }, []);
 
     const handleSelectInputFile = async () => {
-        const selected = await selectInputFile({ mediaType: ['video'] })
-
-        if (!selected) {
-            console.log('No file selected');
-            return;
-        }
-
-        if (selected && typeof selected === 'string') {
-            setInputPath(selected);
-            setFileName(await basename(selected));
-        }
+        await selectFiles({ mediaTypes: ['video'] })
     }
 
     async function handleUpscale() {
