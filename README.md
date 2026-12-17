@@ -1,6 +1,7 @@
 # MediaKit
 
 A lightweight, modern, and clean desktop GUI wrapper for **FFmpeg** and **ImageMagick**, built with Tauri v2, React, TypeScript, and Mantine UI.
+MediaKit v2.0.0 adds functionality for batch processing where we can select multiple files (all pages except *Clip & Cut*)
 
 ## 🎯 Motivation
 
@@ -67,7 +68,11 @@ MediaKit started out as a simple personal project with two main goals:
       </a>
     </td>
     <!-- Row 2, Cell 3: Empty spacer for alignment -->
-    <td style="width: 33.33%;"></td>
+    <td style="width: 33.33%; vertical-align: bottom; text-align: center; padding: 5px; padding-top: 20px;">
+      <a href="./images/batch-tracking.png" target="_blank">
+        <img src="./images/batch-tracking.png" alt="Batch Tracking" style="max-width: 100%; height: auto;" />
+      </a>
+    </td>
   </tr>
 
   <!-- ==================== ROW 2: Captions 4 to 5 ==================== -->
@@ -81,7 +86,9 @@ MediaKit started out as a simple personal project with two main goals:
       Thumbnails & Artwork module with operation dropdown open for frame extraction and cover art embedding.
     </td>
     <!-- Row 2, Cell 3 Caption -->
-    <td style="width: 33.33%;"></td>
+    <td style="width: 33.33%; vertical-align: top; text-align: center; padding: 5px; font-style: italic; font-size: 0.85em;">
+      Keeping track of overall batch progress when processing multiple files.
+    </td>
   </tr>
 </table>
 
@@ -89,24 +96,28 @@ MediaKit started out as a simple personal project with two main goals:
 
 ## 🚀 Core Workspace & Dynamic Routing
 
-At the heart of MediaKit is the **Home Workspace**, designed around a frictionless 3-step pipeline (`[Input File] → [Operation] → [Output Format]`):
+At the heart of MediaKit is the **Home Workspace**, designed around a frictionless 3-step pipeline (`[Input File] → [Operation] → [Output Format]`) with multi-file batch support:
 
-* **Smart Type Detection:** When you drop or select a file, MediaKit automatically inspects its type (`audio`, `video`, or `image`) and dynamically populates the available format selector:
+* **Single & Multi-Type Batch Pipelines:** Select one or multiple files at once. When files of a single type are selected, a unified pipeline row appears; when multiple media types are selected together, MediaKit renders dedicated `MediaPipelineRow` pipelines per active type (`Video Files`, `Audio Files`, `Image Files`) with independent operation and output format settings, switching the action button to **Run All**.
+* **Smart Type Detection:** When you drop or select files, MediaKit automatically inspects their media types (`audio`, `video`, or `image`) and dynamically populates the available format selector for each group:
   * **Video Formats:** `mp4`, `mkv`, `mov`, `webm`
   * **Audio Formats:** `mp3`, `m4a`, `wav`, `opus`
   * **Image Formats:** `jpg`, `jpeg`, `avif`, `webp`, `png`
+* **Batch Progress Tracking:** `ProgressTracker` displays both overall batch progress (`completedJobs / totalJobs`) and per-file progress with live ETA updates as jobs run.
 * **Under-the-Hood Routing:** Depending on whether your input is media or static graphics, MediaKit seamlessly routes execution between optimized sidecar binaries (`mediaProcessor` for A/V streams and `imageProcessor` for high-speed image compression).
 
 ---
 
 ## 🛠️ Features & Modules
 
+- **Batch Processing & Unified Progress (`v2.0.0`):** Select and process multiple files across toolkits (all modules except *Clip & Cut*, which remains single-file) through a shared batch runner with overall and current-file progress tracking.
 - **Image Conversion & Compression (`imageProcessor`):** Effortlessly convert and compress static images across standard web formats (`.jpg`, `.png`, `.webp`, `.avif`) using optimized ImageMagick flags (`-strip`, adaptive filtering, and custom zlib compression levels) while keeping output sizes minimal.
 - **Clip & Cut Toolkit:** Fast, zero-re-encode stream-copying (`-c copy`) for video and audio cuts using flexible timecode inputs. Includes automatic timestamp offset correction (`-avoid_negative_ts make_zero`) to ensure native player compatibility across macOS and Windows.
-- **Audio Toolkit:** Extract audio tracks, normalize volume, or strip audio streams from media containers instantly.
-- **Thumbnails & Extraction:** Quickly generate sequential frame thumbnails or extract cover artwork from video containers.
-- **Video Upscaling:** Access video upscaling workflows, balancing processing effort against output resolution.
+- **Audio Toolkit:** Extract audio tracks, normalize volume, or strip audio streams from media containers with multi-file batch support.
+- **Thumbnails & Extraction:** Quickly generate sequential frame thumbnails or extract cover artwork from video containers across single or multiple files.
+- **Video Upscaling:** Access video upscaling workflows with batch support, balancing processing effort against output resolution.
 - **Native Local Performance:** Powered by Tauri v2 with secure local sidecar execution, ensuring zero cloud dependencies, full privacy, and maximum hardware utilization.
+
 
 ---
 
