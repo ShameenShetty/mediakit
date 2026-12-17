@@ -39,6 +39,9 @@ Tracked technical debt, architectural optimizations, and future enhancements acr
   - Add a **"Reveal in Finder / Explorer"** action button (`revealItemInDir` via `@tauri-apps/plugin-opener`) upon job completion so output files can be located immediately.
   - Display a compact input media summary pill upon file selection (e.g., resolution, frame rate/bitrate, duration, and original file size) alongside a **Before → After** size comparison and percentage saved badge once processing finishes.
 
+- **Batch vs. Single-File Completion Notifications**
+  - Show per-file success notifications only when processing a single file; for multi-file batches, suppress individual success toasts and display a single completion notification once the batch finishes.
+
 ---
 
 ## 📄 `HomePage.tsx`
