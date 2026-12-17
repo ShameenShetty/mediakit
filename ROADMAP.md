@@ -55,12 +55,25 @@ Future milestones and planned architectural enhancements for MediaKit:
 - **Multi-Segment Timeline:** Support multi-segment timeline selection for cutting and merging multiple sections from a single source file.
 
 
+
+<!--  -->
+## Error Tracking for Batch Jobs
+- **Motivation:** In multi-file batches, individual file failures currently trigger repeated error toasts and leave overall progress looking incomplete (e.g., `4/6`) even after all files have been processed, without an easy way to inspect which files failed or why.
+- **Why the Current Architecture Sets This Up:**
+  - `MediaFileNew` carries per-file metadata (`inputPath`, `fileExt`, `inputFileType`, etc.), giving each failed job a clear identity instead of anonymous error messages.
+  - Extracting progress display into `ProgressTracker` centralizes batch summary rendering so error counts and completion states only need to be updated in one place.
+- **Planned Implementation:**
+  - Track `failedJobs` and a structured error list (e.g., `{ file, message }` keyed/associated with `MediaFileNew`) in `useMediaJobRunnerNew` alongside `completedJobs` and `totalJobs`.
+  - Update `ProgressTracker` to reflect errors clearly (for example, `4/6 (2 errors)` during/after a batch) and avoid stale per-file `ETA` rows once a batch finishes.
+  - Replace or summarize per-file error toast spam and add a UI view (such as an expandable error list or modal) to inspect failed files and error details.
+
+
+
 <!--  -->
 ## ⚙️ Performance, Architecture & System Workflows
 
 - **Multi-Core Parallel Stream Chunking:** Implement segment-based parallel processing pipelines (splitting long audio and single-threaded conversion tasks into 15-minute chunks across CPU cores using the segment/concat muxer workflow) to slash execution times from minutes down to seconds.
 - **Global State Persistence & Background Jobs:** Integrate a global state management layer (such as Zustand) to persist active transcoding and utility processes in the background, preventing UI resets when navigating between pages.
-- **Batch Processing Queue:** Queue and process multiple files concurrently with unified progress tracking across all toolkits.
 - **Container Metadata & Artwork Preservation:** Robust handling of container-specific quirks to preserve or strip/re-attach embedded cover art and thumbnail streams (ID3 APIC tags for MP3s, secondary video streams for M4A/MP4 containers) during format conversions and re-encoding passes.
 - **Automated Watch Folders & Background Daemon Mode:** Configure local directories that automatically trigger a selected operation or saved Recipe whenever new media files are added. Transition MediaKit into a persistent background/system-tray utility (`TrayIconBuilder` with window hide-on-close) powered by a native Rust filesystem watcher (`notify` crate) and file-write debounce checks so incoming files are processed silently without keeping the main window open.
 

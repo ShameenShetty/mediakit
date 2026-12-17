@@ -1,21 +1,24 @@
-import { ActionIcon, Alert, Button, Center, Divider, Group, Paper, Progress, Select, Stack, Text, Title, Tooltip } from '@mantine/core';
+import { ActionIcon, Alert, Button, Center, Divider, Group, Paper, Select, Stack, Text, Title, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconAlertTriangle, IconArrowRight, IconAspectRatio, IconHelp } from '@tabler/icons-react';
 import { invoke } from '@tauri-apps/api/core';
 import { useEffect, useState } from 'react';
+import { ProgressTracker } from '../../components/ProgressTracker';
 import { scaleOptions, upscaleQualityOptions } from '../../constants/mediaOptions';
 import { useMediaJobRunner } from '../../hooks/useMediaJobRunner';
 import { useMediaSelection } from '../../hooks/useMediaSelection';
 import { buildUpscaleArgs } from '../../services/upscaleServices';
-import { getOutputFileName } from '../../utils/getOutputFileName';
+import { buildLabelName } from '../../utils/buildLabelName';
 
 export function UpscalePage() {
-    const { inputPath, fileName, selectFiles } = useMediaSelection();
+    const { mediaFiles, selectFiles } = useMediaSelection();
+    const {
+        isProcessing, progress, eta, runBatchJob, totalJobs, completedJobs, progressPercent
+    } = useMediaJobRunner();
+
     const [scale, setScale] = useState<typeof scaleOptions[number]['value']>('2560:1440');
     const [qv, setQv] = useState<number>(50);
     const [encoder, setEncoder] = useState<string | null>(null);
-
-    const { isProcessing, progress, eta, runSingleJob, resetJobState } = useMediaJobRunner();
 
     useEffect(() => {
         const getBestEncoder = async () => {
@@ -30,44 +33,28 @@ export function UpscalePage() {
     }, []);
 
     const handleSelectInputFile = async () => {
-        await selectFiles({ mediaTypes: ['video'] })
+        await selectFiles({ mediaTypes: ['video'], selectMultiple: true })
     }
 
     async function handleUpscale() {
-        if (!inputPath) {
+        if (!mediaFiles) {
             notifications.show({ title: 'Error', message: 'Please select an video file first.', color: 'red' });
             return;
         }
 
-        try {
-            const outputPath = await getOutputFileName({
-                inputPath,
-                suffix: '_upscaled',
-            });
-
-            console.log('Output path - ', outputPath);
-
-            let args: string[] = buildUpscaleArgs({
+        runBatchJob({
+            files: mediaFiles,
+            suffix: '_upscaled',
+            buildArgs: ({ inputPath, outputPath }) => buildUpscaleArgs({
                 inputPath: inputPath,
                 outputPath: outputPath,
                 scale: scale || '',
                 qv: qv.toString(),
                 gpuEncoder: encoder || 'libx265',
-            })
-
-            console.log('Built upscale arguments - ', args)
-
-            await runSingleJob({
-                inputPath,
-                args,
-                sidecarPath: 'binaries/mediaProcessor',
-                successMessage: 'Upscale completed successfully!'
-            });
-
-        } catch (err) {
-            resetJobState();
-            notifications.show({ title: 'Error', message: String(err), color: 'red' });
-        }
+            }),
+            sidecarPath: 'binaries/mediaProcessor',
+            successMessage: 'Upscale completed successfully!'
+        });
     }
 
     return (
@@ -84,7 +71,7 @@ export function UpscalePage() {
                             w={250}
                             rightSection={<IconAspectRatio size={16} />}
                         >
-                            {fileName || 'Choose file...'}
+                            {buildLabelName(mediaFiles)}
                         </Button>
                     </Stack>
                     <IconArrowRight size={22} style={{ marginBottom: 10 }} />
@@ -95,7 +82,7 @@ export function UpscalePage() {
                         w={170} data={scaleOptions}
                         value={scale}
                         onChange={(val) => {
-                            if (!val) {
+                            if (val) {
                                 setScale(val as typeof scale);
                             }
                         }}
@@ -161,18 +148,15 @@ export function UpscalePage() {
             />
 
             <Divider my="sm" />
-            <Text size="sm" c={progress === 100 ? 'blue' : 'gray'}>
-                {progress === 100 ? 'Completed' : `Progress: ${progress.toFixed(2)}% ETA: ${eta}`}
-            </Text>
-            {progress > 0 && (
-                <Progress
-                    h={16}
-                    value={progress}
-                    striped
-                    animated={isProcessing}
-                    color={progress === 100 ? 'green' : 'blue'}
-                />
-            )}
+
+            <ProgressTracker
+                isProcessing={isProcessing}
+                progress={progress}
+                eta={eta}
+                totalJobs={totalJobs}
+                completedJobs={completedJobs}
+                progressPercent={progressPercent}
+            />
         </Stack>
     );
 }

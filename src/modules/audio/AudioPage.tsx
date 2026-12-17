@@ -1,82 +1,113 @@
-import { Button, Center, Divider, Group, NumberInput, Paper, Progress, Select, Stack, Text, Title, Tooltip } from '@mantine/core';
+import { Button, Center, Divider, Group, NumberInput, Paper, Select, Stack, Text, Title, Tooltip } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconArrowRight, IconHelp, IconMusic } from '@tabler/icons-react';
 import { useState } from 'react';
+import { ProgressTracker } from '../../components/ProgressTracker';
 import { audioToolkitOperations } from '../../constants/mediaOptions';
 import { useMediaJobRunner } from '../../hooks/useMediaJobRunner';
-import { useMediaSelection } from '../../hooks/useMediaSelection';
+import { MediaFile, useMediaSelection } from '../../hooks/useMediaSelection';
 import { buildAudioArgs } from '../../services/audioToolkitServices';
+import { buildLabelName } from '../../utils/buildLabelName';
 import { getOutputFileName } from '../../utils/getOutputFileName';
 
 export function AudioPage() {
-    const { inputPath, fileName, fileExt, inputFileType, selectFiles } = useMediaSelection();
+    const { mediaFiles, selectFiles } = useMediaSelection();
+    const {
+        isProcessing, progress, eta, runBatchJob, totalJobs, completedJobs, progressPercent
+    } = useMediaJobRunner();
+
     const [operation, setOperation] = useState<typeof audioToolkitOperations[number]['value']>('extract');
     const [volumeMultiplier, setVolumeMultiplier] = useState<number | ''>(1.0);
 
-    const { isProcessing, progress, eta, runSingleJob, resetJobState } = useMediaJobRunner();
-
     async function handleSelectInputFile() {
-        const selected = await selectFiles({ mediaTypes: ['audio', 'video'] });
+        const selected = await selectFiles({ mediaTypes: ['audio', 'video'], selectMultiple: true });
+        if (!selected) return;
 
-        if (selected) {
-            const isAudioFile = (inputFileType === 'audio');
+        if (selected && selected.length === 1) {
+            const isAudioFile = (selected[0].inputFileType === 'audio');
             // Reset operation to a safe default if the current operation is invalid for the new file type
             if (isAudioFile) {
                 setOperation('boost-shrink'); // Audio only supports boost-shrink now
             } else {
                 setOperation('extract'); // Default for video files
             }
+        } else {
+            // For multiple files we can only choose options boost-shrink or mute
+            setOperation('boost-shrink');
         }
     }
 
+    type AudioOperationOption = {
+        label: string;
+        value: string;
+    };
+
+    function getAvailableAudioOperations(
+        mediaFiles: MediaFile[] | null,
+        operations: AudioOperationOption[]
+    ): AudioOperationOption[] {
+        if (!mediaFiles || mediaFiles.length === 0) {
+            return operations;
+        }
+
+        if (mediaFiles.length === 1) {
+            return mediaFiles[0].inputFileType === 'audio'
+                ? operations.filter((op) => op.value === 'boost-shrink')
+                : operations;
+        }
+
+        return operations.filter((op) => op.value !== 'extract');
+    }
+
     async function handleAudioOperation() {
-        if (!inputPath) {
-            notifications.show({ title: 'Error', message: 'Please select a video file first.', color: 'red' });
+        if (!mediaFiles || mediaFiles.length === 0) {
+            notifications.show({
+                title: 'Error',
+                message: 'Please select a media file first.',
+                color: 'red',
+            });
             return;
         }
 
-        try {
-            let suffix = 'processed';
-            let targetExt = fileExt;
-
-            if (operation === 'extract') {
-                suffix = 'extracted';
-                targetExt = 'm4a'; // Extract audio into standard m4a container
-            } else if (operation === 'boost-shrink') {
-                suffix = Number(volumeMultiplier) > 1 ? 'volBoosted' : 'volReduced';
-            } else if (operation === 'mute') {
-                suffix = 'muted';
-            }
-
-            const outputPath = await getOutputFileName({
-                inputPath,
-                suffix: `_${suffix}`,
-                targetExt,
-            });
-            console.log('Output path - ', outputPath);
-
-            const isAudioFile = (inputFileType === 'audio');
-            const args = buildAudioArgs({
-                inputPath: inputPath,
-                outputPath: outputPath,
-                operation: operation as 'extract' | 'boost-shrink' | 'mute',
-                volumeMultiplier: volumeMultiplier === '' ? 1.0 : volumeMultiplier,
-                isAudioFile: isAudioFile,
-            });
-
-            console.log('Built audio arguments - ', args);
-
-            await runSingleJob({
-                inputPath,
-                args,
-                sidecarPath: 'binaries/mediaProcessor',
-                successMessage: 'Audio operation completed successfully!'
-            });
-
-        } catch (err) {
-            resetJobState();
-            notifications.show({ title: 'Error', message: String(err), color: 'red' });
+        let suffix = 'processed';
+        if (operation === 'extract') {
+            suffix = 'extracted';
+        } else if (operation === 'boost-shrink') {
+            suffix = Number(volumeMultiplier) > 1 ? 'volBoosted' : 'volReduced';
+        } else if (operation === 'mute') {
+            suffix = 'muted';
         }
+
+        await runBatchJob({
+            // Skip audio files when muting so standalone audio tracks don't fail the batch
+            files: operation === 'mute' ? mediaFiles.filter(m => m.inputFileType !== 'audio') : mediaFiles,
+            suffix,
+            sidecarPath: 'binaries/mediaProcessor',
+            successMessage: 'Audio operation completed successfully!',
+            buildArgs: async ({ inputPath, file }) => {
+                const isAudioFile = file.inputFileType === 'audio';
+                const targetExt = operation === 'extract' ? 'm4a' : file.fileExt;
+
+                const resolvedOutputPath = await getOutputFileName({
+                    inputPath,
+                    suffix: `_${suffix}`,
+                    targetExt,
+                });
+
+                console.log('Output path - ', resolvedOutputPath);
+
+                const args = buildAudioArgs({
+                    inputPath,
+                    outputPath: resolvedOutputPath,
+                    operation: operation as 'extract' | 'boost-shrink' | 'mute',
+                    volumeMultiplier: volumeMultiplier === '' ? 1.0 : volumeMultiplier,
+                    isAudioFile,
+                });
+
+                console.log('Built audio arguments - ', args);
+                return args;
+            },
+        });
     }
 
     return (
@@ -94,15 +125,14 @@ export function AudioPage() {
                             w={200}
                             rightSection={<IconMusic size={16} />}
                         >
-                            {fileName || 'Choose file...'}
+                            {buildLabelName(mediaFiles)}
                         </Button>
                     </Stack>
                     <IconArrowRight size={22} style={{ marginBottom: 10 }} />
                     <Select
                         label="Operation"
                         w={140}
-                        data={(inputFileType === 'audio') ? audioToolkitOperations
-                            .filter(op => op.value === 'boost-shrink') : audioToolkitOperations}
+                        data={getAvailableAudioOperations(mediaFiles, audioToolkitOperations)}
                         value={operation}
                         onChange={(val) => val && setOperation(val as any)}
                     />
@@ -138,28 +168,23 @@ export function AudioPage() {
             <Divider my="sm" />
 
             {/* Action & Progress */}
-            <Group>
-                <Button
-                    color="blue"
-                    onClick={handleAudioOperation}
-                    disabled={!inputPath || isProcessing}
-                >
-                    {isProcessing ? 'Processing...' : 'Run Operation'}
-                </Button>
-                <Text size="sm" c={progress === 100 ? 'blue' : 'gray'}>
-                    {progress === 100 ? 'Completed' : `Progress: ${progress.toFixed(2)}% ETA: ${eta}`}
-                </Text>
-            </Group>
+            <Button
+                w={180}
+                color="blue"
+                onClick={handleAudioOperation}
+                disabled={!mediaFiles || isProcessing}
+            >
+                {isProcessing ? 'Processing...' : 'Run Operation'}
+            </Button>
 
-            {progress > 0 && (
-                <Progress
-                    h={16}
-                    value={progress}
-                    striped
-                    animated={isProcessing}
-                    color={progress === 100 ? 'green' : 'blue'}
-                />
-            )}
+            <ProgressTracker
+                isProcessing={isProcessing}
+                progress={progress}
+                eta={eta}
+                totalJobs={totalJobs}
+                completedJobs={completedJobs}
+                progressPercent={progressPercent}
+            />
         </Stack>
     );
 }

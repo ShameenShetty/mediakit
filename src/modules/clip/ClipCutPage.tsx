@@ -1,6 +1,7 @@
 import {
     Button,
-    Container,
+    Center,
+    Divider,
     Group,
     Paper,
     Stack,
@@ -10,20 +11,21 @@ import {
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconArrowRight, IconPlayerPlay, IconScissors } from '@tabler/icons-react';
-import { dirname } from '@tauri-apps/api/path';
-import { Command } from '@tauri-apps/plugin-shell';
 import { useState } from 'react';
+import { ProgressTracker } from '../../components/ProgressTracker';
+import { useMediaJobRunner } from '../../hooks/useMediaJobRunner';
 import { useMediaSelection } from '../../hooks/useMediaSelection';
 import { buildClipArgs } from '../../services/clipToolkitServices';
-import { calculateEta } from '../../utils/calculateEta';
-import { extractProgress } from '../../utils/extractProgress';
-import { extractSpeed } from '../../utils/extractSpeed';
+import { buildLabelName } from '../../utils/buildLabelName';
 import { getDuration } from '../../utils/getDuration';
-import { getOutputFileName } from '../../utils/getOutputFileName';
 import { formatSecondsToTimecode, parseTimeToSeconds } from '../../utils/timeParser';
 
 export function ClipCutPage() {
-    const { inputPath, fileName, inputFileType, selectFiles } = useMediaSelection();
+    const { mediaFiles, selectFiles } = useMediaSelection();
+    const {
+        isProcessing, progress, eta, runBatchJob, totalJobs, completedJobs, progressPercent
+    } = useMediaJobRunner();
+
     const [fileDuration, setFileDuration] = useState<number>(0);
 
     // Clip timing parameters
@@ -35,16 +37,11 @@ export function ClipCutPage() {
     const startTimeSec = parseTimeToSeconds(startTimeStr);
     const endTimeSec = parseTimeToSeconds(endTimeStr);
 
-    const [isProcessing, setIsProcessing] = useState<boolean>(false);
-    const [progress, setProgress] = useState<number>(0);
-    const [_, setSpeed] = useState<number>(0);
-    const [eta, setEta] = useState<string>('Calculating...');
-
     const handleSelectInputFile = async () => {
         const selected = await selectFiles({ mediaTypes: ['audio', 'video'] });
 
         if (selected) {
-            const { path: nextPath } = selected;
+            const { inputPath: nextPath } = selected[0];
 
             try {
                 const duration = await getDuration(nextPath);
@@ -59,7 +56,7 @@ export function ClipCutPage() {
     };
 
     const handleRunOperation = async () => {
-        if (!inputPath) {
+        if (!mediaFiles) {
             notifications.show({ title: 'Error', message: 'Please select an input file first.', color: 'red' });
             return;
         }
@@ -69,75 +66,29 @@ export function ClipCutPage() {
             return;
         }
 
-        setIsProcessing(true);
-        setProgress(0);
-        setSpeed(0);
-        setEta('Calculating...');
+        runBatchJob({
+            files: mediaFiles,
+            suffix: '_clipped',
+            buildArgs: async ({ inputPath, outputPath, file }) => {
+                const isAudioFile = file.inputFileType === 'audio';
+                const args = buildClipArgs({
+                    inputPath,
+                    outputPath,
+                    startTime: startTimeSec,
+                    endTime: endTimeSec,
+                    isAudioFile,
+                });
 
-        try {
-            const clipDuration = endTimeSec - startTimeSec;
-            const parentDir = await dirname(inputPath);
-
-            // Generate a unique output path using the utility function to prevent file collision
-            const outputPath = await getOutputFileName({
-                inputPath,
-                outputDir: parentDir,
-                suffix: '_clipped',
-            });
-            console.log('Clip Output Path - ', outputPath);
-
-            const isAudioFile = (inputFileType === 'audio')
-            const args = buildClipArgs({
-                inputPath,
-                outputPath,
-                startTime: startTimeSec,
-                endTime: endTimeSec,
-                isAudioFile,
-            });
-
-            console.log('Built clip arguments - ', args);
-
-            const command = Command.sidecar('binaries/mediaProcessor', args);
-
-            command.stderr.on('data', (line) => {
-                console.log('MediaProcessor stderr:', line);
-                if (line.includes('time=')) {
-                    const p = extractProgress(clipDuration, line) || 0;
-                    setProgress(p);
-
-                    if (line.includes('speed=')) {
-                        const extractedSpeed = extractSpeed(line) || 0;
-                        setSpeed(extractedSpeed);
-
-                        const calculatedEta = calculateEta(p, extractedSpeed, clipDuration);
-                        setEta(calculatedEta);
-                    }
-                }
-            });
-
-            command.on('close', (data) => {
-                setIsProcessing(false);
-                if (data.code === 0) {
-                    setProgress(100);
-                    setSpeed(0);
-                    setEta('0h 0m 0s');
-                    notifications.show({ title: 'Success', message: 'Clip & cut operation completed successfully!', color: 'green' });
-                } else {
-                    notifications.show({ title: 'Error', message: `Process failed with code ${data.code}`, color: 'red' });
-                }
-            });
-
-            await command.spawn();
-
-        } catch (err) {
-            setIsProcessing(false);
-            notifications.show({ title: 'Error', message: String(err), color: 'red' });
-        }
+                return args;
+            },
+            sidecarPath: 'binaries/mediaProcessor',
+            successMessage: 'Clip & cut operation completed successfully!'
+        });
     };
 
     return (
-        <Container size='xl' py='xl'>
-            <Title order={2} mb='xl'>Clip & Cut Toolkit</Title>
+        <Stack p="lg" gap="md">
+            <Center><Title order={2}>Clip & Cut Toolkit</Title></Center>
 
             {/* Pipeline Layout */}
             <Paper withBorder p='md' radius='md' mb='xl'>
@@ -153,7 +104,7 @@ export function ClipCutPage() {
                             w={220}
                             rightSection={<IconScissors size={16} />}
                         >
-                            {fileName || 'Choose file...'}
+                            {buildLabelName(mediaFiles)}
                         </Button>
                     </Stack>
 
@@ -166,7 +117,7 @@ export function ClipCutPage() {
                             value={startTimeStr}
                             onChange={(e) => setStartTimeStr(e.currentTarget.value)}
                             placeholder='0 or 00:00:00'
-                            disabled={!inputPath}
+                            disabled={!mediaFiles}
                         />
                     </Stack>
 
@@ -182,33 +133,41 @@ export function ClipCutPage() {
                             w={150}
                             onChange={(e) => setEndTimeStr(e.currentTarget.value)}
                             placeholder='10 or 00:00:10'
-                            disabled={!inputPath}
+                            disabled={!mediaFiles}
                             error={
-                                inputPath && endTimeSec <= startTimeSec
-                                    ? 'Must be > start time'
-                                    : inputPath && endTimeSec > fileDuration
-                                        ? `Exceeds max (${fileDuration.toFixed(1)}s)`
-                                        : false
+                                (!mediaFiles) ? '' :
+                                    mediaFiles[0].inputPath && endTimeSec <= startTimeSec
+                                        ? 'Must be > start time'
+                                        : mediaFiles[0].inputPath && endTimeSec > fileDuration
+                                            ? `Exceeds max (${fileDuration.toFixed(1)}s)`
+                                            : false
                             }
                         />
                     </Stack>
                 </Group>
             </Paper>
 
-            {/* Execution Bar */}
-            <Group justify='space-between' align='center'>
-                <Button
-                    leftSection={<IconPlayerPlay size={16} />}
-                    onClick={handleRunOperation}
-                    disabled={!inputPath || endTimeSec <= startTimeSec || endTimeSec > fileDuration}
-                    loading={isProcessing}
-                >
-                    Run Operation
-                </Button>
-                <Text size='sm' c='dimmed'>
-                    Progress: {progress.toFixed(2)}% {isProcessing && `| ETA: ${eta}`}
-                </Text>
-            </Group>
-        </Container>
+            <Divider my="sm" />
+
+            {/* Action & Progress */}
+            <Button
+                w={180}
+                leftSection={<IconPlayerPlay size={16} />}
+                onClick={handleRunOperation}
+                disabled={!mediaFiles || endTimeSec <= startTimeSec || endTimeSec > fileDuration}
+                loading={isProcessing}
+            >
+                Run Operation
+            </Button>
+
+            <ProgressTracker
+                isProcessing={isProcessing}
+                progress={progress}
+                eta={eta}
+                totalJobs={totalJobs}
+                completedJobs={completedJobs}
+                progressPercent={progressPercent}
+            />
+        </Stack>
     );
 }

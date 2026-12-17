@@ -2037,7 +2037,7 @@ dependencies = [
 
 [[package]]
 name = "mediaKit"
-version = "1.4.1"
+version = "2.0.0"
 dependencies = [
  "serde",
  "serde_json",

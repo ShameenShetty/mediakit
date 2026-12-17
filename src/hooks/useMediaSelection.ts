@@ -1,10 +1,10 @@
-import { useCallback, useState } from 'react';
-import { basename, extname } from '@tauri-apps/api/path';
 import { notifications } from '@mantine/notifications';
-import { MediaType, selectInputFile } from '../utils/selectInputFile';
+import { basename, extname } from '@tauri-apps/api/path';
+import { useCallback, useState } from 'react';
 import { inputFileTypes } from '../constants/mediaOptions';
 import { checkWebmType } from '../utils/checkWebmType';
 import { getInputFileType } from '../utils/getInputFileType';
+import { MediaType, selectInputFile } from '../utils/selectInputFile';
 
 export interface MediaSelectionProps {
     mediaTypes?: MediaType[];
@@ -12,11 +12,41 @@ export interface MediaSelectionProps {
     selectMultiple?: boolean;
 }
 
+export interface MediaFile {
+    inputPath: string
+    fileName: string
+    fileExt: string
+    inputFileType: inputFileTypes
+}
+
 export const useMediaSelection = () => {
-    const [inputPath, setInputPath] = useState<string | null>(null);
-    const [fileName, setFileName] = useState<string>('');
-    const [fileExt, setFileExt] = useState<string>('');
-    const [inputFileType, setInputFileType] = useState<inputFileTypes>('audio');
+    const [mediaFiles, setMediaFiles] = useState<MediaFile[] | null>(null);
+
+    const buildMediaFile = useCallback(async (inputPath: string): Promise<MediaFile | null> => {
+        const name = await basename(inputPath);
+        const ext = (await extname(inputPath)).toLowerCase();
+
+        const fileType =
+            ext === 'webm' ? await checkWebmType(inputPath) : getInputFileType(ext);
+
+        if (fileType === -1) {
+            notifications.show({
+                title: 'Invalid WebM File',
+                message: `"${name}" is corrupted or not a valid WebM audio/video file.`,
+                color: 'red',
+            });
+            return null;
+        }
+
+        const media: MediaFile = {
+            inputPath: inputPath,
+            fileName: name,
+            fileExt: ext,
+            inputFileType: fileType
+        };
+
+        return media;
+    }, [])
 
     const selectFiles = useCallback(async ({
         mediaTypes,
@@ -29,38 +59,37 @@ export const useMediaSelection = () => {
             selectMultiple,
         });
 
-        if (selected && typeof selected === 'string') {
-            const name = await basename(selected);
-            const ext = (await extname(selected)).toLowerCase();
+        if (selected) {
+            let mediaArray: MediaFile[] = [];
 
-            const fileType =
-                ext === 'webm' ? await checkWebmType(selected) : getInputFileType(ext);
-
-            if (fileType === -1) {
-                notifications.show({
-                    title: 'Invalid WebM File',
-                    message: `"${name}" is corrupted or not a valid WebM audio/video file.`,
-                    color: 'red',
-                });
-                return null;
+            if (Array.isArray(selected)) {
+                for (const inputPath of selected) {
+                    const media = await buildMediaFile(inputPath);
+                    if (media) {
+                        mediaArray.push(media);
+                    }
+                };
+            } else {
+                const media = await buildMediaFile(selected);
+                if (media) {
+                    mediaArray.push(media);
+                }
             }
 
-            setInputPath(selected);
-            setFileName(name);
-            setFileExt(ext);
-            setInputFileType(fileType);
-
-            return { path: selected, fileName: name, fileExt: ext, inputFileType: fileType };
+            if (mediaArray.length > 0) {
+                setMediaFiles(mediaArray);
+                return mediaArray;
+            } else {
+                setMediaFiles(null);
+                return null;
+            }
         }
 
         return null;
-    }, []);
+    }, [buildMediaFile]);
 
     return {
-        inputPath,
-        fileName,
-        fileExt,
-        inputFileType,
+        mediaFiles,
         selectFiles,
     };
 };

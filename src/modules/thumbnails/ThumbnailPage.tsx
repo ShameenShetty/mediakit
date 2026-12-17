@@ -1,6 +1,5 @@
 import {
     Button,
-    Container,
     Group,
     Paper,
     Select,
@@ -14,9 +13,11 @@ import { IconArrowRight, IconPhoto, IconPlayerPlay } from '@tabler/icons-react';
 import { basename } from '@tauri-apps/api/path';
 import { open } from '@tauri-apps/plugin-dialog';
 import { useState } from 'react';
+import { ProgressTracker } from '../../components/ProgressTracker';
 import { useMediaJobRunner } from '../../hooks/useMediaJobRunner';
 import { useMediaSelection } from '../../hooks/useMediaSelection';
 import { buildThumbnailArgs } from '../../services/thumbnailServices';
+import { buildLabelName } from '../../utils/buildLabelName';
 import { getOutputFileName } from '../../utils/getOutputFileName';
 
 const thumbnailOperations = [
@@ -25,7 +26,11 @@ const thumbnailOperations = [
 ];
 
 export function ThumbnailPage() {
-    const { inputPath, fileName, fileExt, inputFileType, selectFiles } = useMediaSelection();
+    const { mediaFiles, selectFiles } = useMediaSelection();
+    const {
+        isProcessing, progress, eta, runBatchJob, totalJobs, completedJobs, progressPercent
+    } = useMediaJobRunner();
+
     const [operation, setOperation] = useState<string>('get-thumbnail');
 
     // Conditional state parameters
@@ -33,10 +38,12 @@ export function ThumbnailPage() {
     const [imagePath, setImagePath] = useState<string>(''); // For setting thumbnail/artwork
     const [imageFileName, setImageFileName] = useState<string>('');
 
-    const { isProcessing, progress, eta, runSingleJob, resetJobState } = useMediaJobRunner();
-
     const handleSelectInputFile = async () => {
-        await selectFiles({ mediaTypes: ['audio', 'video'] });
+        const selected = await selectFiles({ mediaTypes: ['audio', 'video'], selectMultiple: true });
+        if (!selected) return;
+
+        // For multiple files we can only choose the set-thumbnail operation
+        if (selected.length > 1) setOperation('set-thumbnail');
     };
 
     const handleSelectImageFile = async () => {
@@ -53,64 +60,63 @@ export function ThumbnailPage() {
     };
 
     const handleRunOperation = async () => {
-        if (!inputPath) {
-            notifications.show({ title: 'Error', message: 'Please select an input file first.', color: 'red' });
+        if (!mediaFiles?.length) {
+            notifications.show({
+                title: 'Error',
+                message: 'Please select an input file first.',
+                color: 'red',
+            });
             return;
         }
 
-        if (operation === 'set-thumbnail' && !imagePath) {
-            notifications.show({ title: 'Error', message: 'Please select a cover image to embed.', color: 'red' });
+        const effectiveOperation: 'get-thumbnail' | 'set-thumbnail' =
+            mediaFiles.length > 1 ? 'set-thumbnail' : (operation as 'get-thumbnail' | 'set-thumbnail');
+
+        if (effectiveOperation === 'set-thumbnail' && !imagePath) {
+            notifications.show({
+                title: 'Error',
+                message: 'Please select a cover image to embed.',
+                color: 'red',
+            });
             return;
         }
 
-        try {
-            // Determine output path & extension
-            let suffix = 'thumbnail';
-            let targetExt = fileExt;
+        const suffix = effectiveOperation === 'get-thumbnail' ? 'cover' : 'embedded';
 
-            if (operation === 'get-thumbnail') {
-                suffix = 'cover';
-                targetExt = 'jpg'; // Extracted artwork/frame defaults to jpg
-            } else {
-                suffix = 'embedded';
-            }
+        await runBatchJob({
+            files: mediaFiles,
+            suffix,
+            sidecarPath: 'binaries/mediaProcessor',
+            successMessage:
+                effectiveOperation === 'get-thumbnail'
+                    ? 'Thumbnail extracted successfully!'
+                    : 'Thumbnail embedded successfully!',
+            buildArgs: async ({ inputPath, file }) => {
+                const isAudioFile = file.inputFileType === 'audio';
+                const targetExt = effectiveOperation === 'get-thumbnail' ? 'jpg' : file.fileExt;
+                const fileSuffix = effectiveOperation === 'get-thumbnail' ? 'cover' : 'embedded';
 
-            // Generate a unique output path with collision handling and custom extension support
-            const outputPath = await getOutputFileName({
-                inputPath,
-                suffix: `_${suffix}`,
-                targetExt,
-            });
-            console.log('Thumbnail Output Path - ', outputPath);
+                const resolvedOutputPath = await getOutputFileName({
+                    inputPath,
+                    suffix: `_${fileSuffix}`,
+                    targetExt,
+                });
 
-            const isAudioFile = (inputFileType === 'audio');
-            const args = buildThumbnailArgs({
-                inputPath,
-                outputPath,
-                operation: operation as 'get-thumbnail' | 'set-thumbnail',
-                timestamp,
-                imagePath,
-                isAudioFile,
-            });
-
-            console.log('Built thumbnail arguments - ', args);
-            await runSingleJob({
-                inputPath,
-                args,
-                sidecarPath: 'binaries/mediaProcessor',
-                successMessage: operation === 'get-thumbnail' ?
-                    'Thumbnail extracted successfully!' :
-                    'Thumbnail embedded successfully!'
-            });
-
-        } catch (err) {
-            resetJobState();
-            notifications.show({ title: 'Error', message: String(err), color: 'red' });
-        }
+                return buildThumbnailArgs({
+                    inputPath,
+                    outputPath: resolvedOutputPath,
+                    operation: effectiveOperation,
+                    timestamp,
+                    imagePath,
+                    isAudioFile,
+                });
+            },
+        });
     };
+    ;
 
     return (
-        <Container size='xl' py='xl'>
+        <Stack p="lg" gap="md">
             <Title order={2} mb='xl'>Thumbnail & Artwork Toolkit</Title>
 
             {/* Pipeline Layout */}
@@ -127,7 +133,7 @@ export function ThumbnailPage() {
                             rightSection={<IconPhoto size={16} />}
                         >
 
-                            {fileName || 'Choose file...'}
+                            {buildLabelName(mediaFiles)}
                         </Button>
                     </Stack>
 
@@ -139,7 +145,11 @@ export function ThumbnailPage() {
                         <Select
                             value={operation}
                             onChange={(val) => val && setOperation(val)}
-                            data={thumbnailOperations}
+
+                            // For multiple files we can only choose the set-thumbnail operation
+                            data={(mediaFiles === null || mediaFiles?.length === 1) ?
+                                thumbnailOperations :
+                                thumbnailOperations.filter(t => t.value === 'set-thumbnail')}
                         />
                     </Stack>
 
@@ -155,7 +165,7 @@ export function ThumbnailPage() {
                                 value={timestamp}
                                 onChange={(e) => setTimestamp(e.currentTarget.value)}
                                 placeholder='00:00:01'
-                                disabled={inputFileType === 'audio'} // Audio files don't need timestamp scraping
+                            // disabled={inputFileType === 'audio'} // Audio files don't need timestamp scraping
                             />
                         ) : (
                             <Button
@@ -174,20 +184,25 @@ export function ThumbnailPage() {
                 </Group>
             </Paper>
 
-            {/* Execution Bar */}
-            <Group justify='space-between' align='center'>
-                <Button
-                    leftSection={<IconPlayerPlay size={16} />}
-                    onClick={handleRunOperation}
-                    disabled={!inputPath || (operation === 'set-thumbnail' && !imagePath)}
-                    loading={isProcessing}
-                >
-                    Run Operation
-                </Button>
-                <Text size='sm' c='dimmed'>
-                    Progress: {progress.toFixed(2)}% {isProcessing && `| ETA: ${eta}`}
-                </Text>
-            </Group>
-        </Container>
+            {/* Action & Progress */}
+            <Button
+                w={180}
+                leftSection={<IconPlayerPlay size={16} />}
+                onClick={handleRunOperation}
+                disabled={!mediaFiles || (operation === 'set-thumbnail' && !imagePath)}
+                loading={isProcessing}
+            >
+                Run Operation
+            </Button>
+
+            <ProgressTracker
+                isProcessing={isProcessing}
+                progress={progress}
+                eta={eta}
+                totalJobs={totalJobs}
+                completedJobs={completedJobs}
+                progressPercent={progressPercent}
+            />
+        </Stack>
     );
 }

@@ -1,4 +1,4 @@
-export const operations = [
+export const homeOperations = [
     { label: 'Convert', value: 'convert' },
     { label: 'Re-Encode', value: 'reencode' },
     { label: 'Compress', value: 'compress' },

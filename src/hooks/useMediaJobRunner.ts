@@ -5,6 +5,8 @@ import { calculateEta } from '../utils/calculateEta';
 import { extractProgress } from '../utils/extractProgress';
 import { extractSpeed } from '../utils/extractSpeed';
 import { getDuration } from '../utils/getDuration';
+import { MediaFile } from './useMediaSelection';
+import { getOutputFileName } from '../utils/getOutputFileName';
 
 export interface RunSingleJobParams {
     inputPath: string;
@@ -13,11 +15,29 @@ export interface RunSingleJobParams {
     successMessage?: string;
 }
 
+export interface RunBatchJobParams {
+    files: MediaFile[];
+    suffix: string;
+    sidecarPath: string;
+    successMessage: string;
+    buildArgs: (params: {
+        inputPath: string;
+        outputPath: string;
+        file: MediaFile;
+    }) => string[] | Promise<string[]>;
+}
+
 export const useMediaJobRunner = () => {
     const [isProcessing, setIsProcessing] = useState<boolean>(false);
     const [progress, setProgress] = useState<number>(0);
     const [speed, setSpeed] = useState<number>(0);
     const [eta, setEta] = useState<string>('N/A');
+
+    const [totalJobs, setTotalJobs] = useState<number>(0);
+    const [completedJobs, setCompletedJobs] = useState<number>(0);
+    const progressPercent = totalJobs
+        ? (completedJobs / totalJobs) * 100
+        : 0;
 
     const resetJobState = useCallback(() => {
         setProgress(0);
@@ -96,12 +116,57 @@ export const useMediaJobRunner = () => {
         }
     }, [resetJobState]);
 
+    const runBatchJob = useCallback(async ({
+        files,
+        suffix,
+        sidecarPath,
+        successMessage,
+        buildArgs
+    }: RunBatchJobParams) => {
+        setTotalJobs(files.length);
+        setCompletedJobs(0);
+
+        for (const file of files) {
+            const { inputPath } = file;
+            try {
+                const outputPath = await getOutputFileName({
+                    inputPath,
+                    suffix
+                });
+
+                const args = await buildArgs({ inputPath, outputPath, file });
+
+                await runSingleJob({
+                    inputPath,
+                    sidecarPath,
+                    successMessage,
+                    args
+                });
+                setCompletedJobs((c) => c + 1);
+            } catch (error) {
+                resetJobState();
+                setCompletedJobs(0);
+                notifications.show({
+                    title: 'Error',
+                    message: String(error),
+                    color: 'red',
+                });
+            }
+        }
+
+    }, [resetJobState, runSingleJob]);
+
     return {
         progress,
         speed,
         eta,
         isProcessing,
         resetJobState,
-        runSingleJob
+        runSingleJob,
+
+        runBatchJob,
+        totalJobs,
+        completedJobs,
+        progressPercent
     }
 }

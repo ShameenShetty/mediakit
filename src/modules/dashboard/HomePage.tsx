@@ -4,8 +4,6 @@ import {
     Center,
     Divider,
     Group,
-    Paper,
-    Progress,
     Select,
     Stack,
     Text,
@@ -13,211 +11,191 @@ import {
     Tooltip
 } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
-import { IconArrowRight, IconFileMusic, IconHelp } from '@tabler/icons-react';
-import { useState } from 'react';
-import { audioFormats, compressionPresets, encodingEffort, imageFormats, operations, outputQualityOptions, videoFormats } from '../../constants/mediaOptions';
+import { IconHelp } from '@tabler/icons-react';
+import { useMemo, useState } from 'react';
+import { MediaPipelineRow, PipelineGroupConfig } from '../../components/MediaPipelineRow';
+import { ProgressTracker } from '../../components/ProgressTracker';
+import { encodingEffort, inputFileTypes, outputQualityOptions } from '../../constants/mediaOptions';
 import { useMediaJobRunner } from '../../hooks/useMediaJobRunner';
-import { useMediaSelection } from '../../hooks/useMediaSelection';
+import { MediaFile, useMediaSelection } from '../../hooks/useMediaSelection';
 import { buildImageArgs } from '../../services/imageProcessorServices';
 import { buildMediaArgs } from '../../services/mediaProcessorServices';
 import { getOutputFileName } from '../../utils/getOutputFileName';
 
 export default function HomePage() {
-    const { inputPath, fileName, fileExt, inputFileType, selectFiles } = useMediaSelection();
-    const { isProcessing, progress, eta, runSingleJob, resetJobState } = useMediaJobRunner();
-    
+    const { mediaFiles, selectFiles } = useMediaSelection();
+    const {
+        isProcessing, progress, eta, runBatchJob, totalJobs, completedJobs, progressPercent
+    } = useMediaJobRunner();
+
+    const [groupConfigs, setGroupConfigs] = useState<Record<inputFileTypes, PipelineGroupConfig>>({
+        video: { operation: 'convert', outputFormat: 'mp4', compressionMode: 'balanced' },
+        audio: { operation: 'convert', outputFormat: 'mp3', compressionMode: 'balanced' },
+        image: { operation: 'convert', outputFormat: 'jpg', compressionMode: 'balanced' },
+    });
+
+
+    type GroupedMedia = {
+        count: number;
+        files: MediaFile[];
+    };
+    const groupedMediaFiles = useMemo(() => {
+        const grouped: Partial<Record<inputFileTypes, GroupedMedia>> = {};
+
+        for (const file of mediaFiles ?? []) {
+            const current = grouped[file.inputFileType] ?? { count: 0, files: [] };
+
+            current.count += 1;
+            current.files.push(file);
+
+            grouped[file.inputFileType] = current;
+        }
+
+        return grouped;
+    }, [mediaFiles]);
+
+    const TYPE_TITLES: Record<inputFileTypes, string> = {
+        video: 'Video Files',
+        audio: 'Audio Files',
+        image: 'Image Files',
+    };
+
+    const activeTypes = (Object.keys(groupedMediaFiles) as inputFileTypes[]).filter(
+        (type) => (groupedMediaFiles[type]?.count ?? 0) > 0
+    );
+
     const [operation, setOperation] = useState<string>('convert');
     const [outputFormat, setOutputFormat] = useState<string>('mp4');
     const [compressionMode, setCompressionMode] = useState<string>('balanced');
+
+    const defaultConfig: PipelineGroupConfig = {
+        operation,
+        outputFormat,
+        compressionMode,
+    };
 
     // Advanced settings state
     const [preset, setPreset] = useState<string>('medium');
     const [crf, setCrf] = useState('23');
 
     async function handleSelectInputFile() {
-        const selected = await selectFiles({ mediaTypes: ['all'] });
-        if (!selected) return;
-
-        const { fileExt: nextExt, inputFileType: nextType } = selected;
-
-        if (operation === 'reencode' || operation === 'compress') {
-            setOutputFormat(nextExt);
-        } else {
-            setOutputFormat(
-                nextType === 'audio'
-                    ? nextExt === 'mp3'
-                        ? 'm4a'
-                        : 'mp3'
-                    : nextType === 'video'
-                        ? nextExt === 'mp4'
-                            ? 'mkv'
-                            : 'mp4'
-                        : nextExt === 'jpg'
-                            ? 'png'
-                            : 'jpg'
-            );
-        }
+        await selectFiles({ mediaTypes: ['all'], selectMultiple: true });
     }
 
     async function handleRun() {
-        if (!inputPath) {
-            notifications.show({ title: 'Error', message: 'Please select an input file first.', color: 'red' });
+        if (!mediaFiles || mediaFiles.length === 0 || activeTypes.length === 0) {
+            notifications.show({
+                title: 'Error',
+                message: 'Please select an input file first.',
+                color: 'red',
+            });
             return;
         }
 
-        try {
-            let suffix = '';
-            operation === 'reencode' ? suffix = 'reencoded' : suffix = operation + 'ed';
+        for (const type of activeTypes) {
+            const group = groupedMediaFiles[type];
+            if (!group || group.files.length === 0) continue;
 
-            // Generate a unique output path using the utility function to prevent file collision
-            const outputPath = await getOutputFileName({
-                inputPath,
-                suffix: `_${suffix}`,
-                targetExt: outputFormat
+            const { operation, outputFormat, compressionMode } = groupConfigs[type];
+            const suffix = operation === 'reencode' ? 'reencoded' : `${operation}ed`;
+            const sidecarPath =
+                type === 'image' ? 'binaries/imageProcessor' : 'binaries/mediaProcessor';
+
+            await runBatchJob({
+                files: group.files,
+                suffix,
+                sidecarPath,
+                successMessage: `${TYPE_TITLES[type]} ${suffix} successfully!`,
+                buildArgs: async ({ inputPath, file }) => {
+                    const effectiveExt =
+                        operation === 'reencode' || operation === 'compress'
+                            ? file.fileExt
+                            : outputFormat;
+
+                    const resolvedOutputPath = await getOutputFileName({
+                        inputPath,
+                        suffix: `_${suffix}`,
+                        targetExt: effectiveExt,
+                    });
+
+                    console.log('output path - ', resolvedOutputPath);
+
+                    if (type === 'image') {
+                        const args = buildImageArgs({
+                            inputPath,
+                            outputPath: resolvedOutputPath,
+                            operation,
+                            outputFormat: effectiveExt,
+                            fileType: type,
+                            compressionMode,
+                            quality: Number(crf),
+                        });
+                        console.log('Executing image args:', args);
+                        return args;
+                    }
+
+                    const args = buildMediaArgs({
+                        inputPath,
+                        outputPath: resolvedOutputPath,
+                        operation,
+                        outputFormat: effectiveExt,
+                        fileType: type,
+                        compressionMode,
+                        preset,
+                        crf: Number(crf),
+                    });
+                    console.log('Executing media args:', args);
+                    return args;
+                },
             });
-            console.log('output path - ', outputPath)
-
-            let args: string[] = [];
-            let sidecarPath: string;
-            if (inputFileType === 'image') {
-                console.log('Calling buildImageArgs')
-
-                args = buildImageArgs({
-                    inputPath,
-                    outputPath,
-                    operation,
-                    outputFormat,
-                    fileType: inputFileType,
-                    compressionMode,
-                    quality: Number(crf)
-                });
-
-                sidecarPath = 'binaries/imageProcessor';
-            } else {
-                console.log('Calling buildMediaArgs')
-
-                args = buildMediaArgs({
-                    inputPath,
-                    outputPath,
-                    operation,
-                    outputFormat,
-                    fileType: inputFileType,
-                    compressionMode,
-                    preset,
-                    crf: Number(crf)
-                });
-
-                sidecarPath = 'binaries/mediaProcessor';
-            }
-
-            console.log('Running operation:', { inputPath, operation, outputFormat, compressionMode, preset, crf });
-            console.log('Executing with args:', args);
-
-            await runSingleJob({
-                inputPath,
-                args,
-                sidecarPath: sidecarPath
-            });
-        } catch (err) {
-            resetJobState();
-            notifications.show({ title: 'Error', message: String(err), color: 'red' });
         }
     }
 
     return (
-        <Stack p='lg' gap='md'>
+        <Stack p='lg' gap='sm'>
             <Center pb={10}><Title order={2}>MediaKit Workspace</Title></Center>
 
             {/* 3-Step Pipeline Flow */}
-            <Paper withBorder p='md' radius='md' mb='xl'>
-                <Group align='flex-end' gap='md'>
-                    <Stack gap={4}>
-                        <Text size='sm' fw={500}>Input File</Text>
-                        <Button
-                            variant='default'
-                            onClick={handleSelectInputFile}
-                            fullWidth
-                            w={220}
-                            rightSection={<IconFileMusic size={16} />}
-                        >
-                            {fileName || 'Choose file...'}
-                        </Button>
-                    </Stack>
-                    <IconArrowRight size={22} style={{ marginBottom: 10 }} />
-
-                    {/* Operation Select */}
-                    <Select
-                        label={
-                            <Group gap='4'>
-                                <Text>Operation</Text>
-                                <Tooltip
-                                    multiline
-                                    w={260}
-                                    withArrow
-                                    position='top'
-                                    label={
-                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                                            <div>• <b>Convert</b>: Transcodes audio and video streams into your chosen target format.</div>
-
-                                            <div>• <b>Re-Encode</b>: Re-compresses video and audio streams using standard codecs (H.264/AAC) while maintaining container compatibility.</div>
-
-                                            <div>• <b>Compress</b>: Lowers bitrate to reduce file size.</div>
-                                        </div>
-                                    }
-                                >
-                                    <IconHelp
-                                        size={16}
-                                        style={{ cursor: 'help', color: 'var(--mantine-color-dimmed)' }}
-                                    />
-                                </Tooltip>
-                            </Group>
-                        }
-                        w={120}
-                        // Re-encode doesn't make sense for images so we filter it out
-                        data={inputFileType !== 'image' ? operations : operations.filter(f => f.value !== 'reencode')}
-                        value={operation}
-                        onChange={(val) => {
-                            if (val) {
-                                setOperation(val);
-                                if ((val === 'reencode' || val === 'compress') && inputPath) {
-                                    setOutputFormat(fileExt);
-                                } else if (val === 'convert' && inputPath) {
-                                    setOutputFormat(
-                                        inputFileType === 'audio' ? 'mp3' :
-                                            inputFileType === 'video' ? 'mp4' : 'jpg'
-                                    );
+            {activeTypes.length <= 1 ? (
+                (() => {
+                    const singleType = activeTypes[0];
+                    const group = singleType ? groupedMediaFiles[singleType] : null;
+                    return (
+                        <MediaPipelineRow
+                            fileType={singleType}
+                            files={group?.files ?? null}
+                            config={singleType ? groupConfigs[singleType] : defaultConfig}
+                            onSelectFiles={handleSelectInputFile}
+                            onChangeConfig={(next) => {
+                                if (singleType) {
+                                    setGroupConfigs((prev) => ({ ...prev, [singleType]: next }));
+                                } else {
+                                    setOperation(next.operation);
+                                    setOutputFormat(next.outputFormat);
+                                    setCompressionMode(next.compressionMode);
                                 }
-                            }
-                        }}
-                    />
-
-                    <IconArrowRight size={22} style={{ marginBottom: 10 }} />
-                    {operation === 'compress' ? (
-                        <Select
-                            label='Compression Level'
-                            w={180}
-                            data={compressionPresets}
-                            value={compressionMode}
-                            onChange={(val) => val && setCompressionMode(val)}
+                            }}
                         />
-                    ) : (
-                        <Select
-                            key={`${inputFileType}-formats`}
-                            label='Output Format'
-                            w={180}
-                            disabled={operation === 'reencode'}
-                            data={inputFileType === 'audio' ?
-                                audioFormats.filter(f => f !== fileExt) :
-                                inputFileType === 'video' ?
-                                    videoFormats.filter(f => f !== fileExt) :
-                                    imageFormats.filter(f => f !== fileExt)
+                    );
+                })()
+            ) : (
+                activeTypes.map((type) => {
+                    const group = groupedMediaFiles[type]!;
+                    return (
+                        <MediaPipelineRow
+                            key={type}
+                            title={TYPE_TITLES[type]}
+                            fileType={type}
+                            files={group.files}
+                            config={groupConfigs[type]}
+                            onSelectFiles={handleSelectInputFile}
+                            onChangeConfig={(next) =>
+                                setGroupConfigs((prev) => ({ ...prev, [type]: next }))
                             }
-                            value={outputFormat}
-                            onChange={(val) => val && setOutputFormat(val)}
                         />
-                    )}
-                </Group>
-            </Paper>
+                    );
+                })
+            )}
 
             {/* Encoding Options */}
             <Stack px='md' bg='var(--mantine-color-default-hover)' style={{ borderRadius: 8 }} gap='sm'>
@@ -285,28 +263,29 @@ export default function HomePage() {
                 <Button
                     color='blue'
                     onClick={handleRun}
-                    disabled={!inputPath || isProcessing}
+                    disabled={!mediaFiles || isProcessing}
                     loading={isProcessing}
                 >
-                    {isProcessing ? 'Processing...' : 'Run Operation'}
+                    {isProcessing ? 'Processing...' : activeTypes.length > 1 ? 'Run All' : 'Run Operation'}
                 </Button>
                 <Text size='sm' c={progress === 100 ? 'blue' : 'gray'}>
                     {progress === 0 ? '' :
-                        progress === 100 ? 'Completed' :
-                            inputFileType === 'image' ? 'Processing...' : `Progress: ${progress.toFixed(2)}% ETA: ${eta}
+                        progress === 100 ? 'Completed' : `Progress: ${progress.toFixed(2)}% ETA: ${eta}
                     `}
                 </Text>
             </Group>
 
-            {(progress > 0 && inputFileType != 'image') && (
-                <Progress
-                    h={16}
-                    value={progress}
-                    striped
-                    animated={isProcessing}
-                    color={progress === 100 ? 'green' : 'blue'}
+            {(isProcessing || progressPercent > 0 || progress > 0) && (
+                <ProgressTracker
+                    isProcessing={isProcessing}
+                    progress={progress}
+                    eta={eta}
+                    totalJobs={mediaFiles?.length ?? totalJobs}
+                    completedJobs={completedJobs}
+                    progressPercent={progressPercent}
                 />
             )}
+
         </Stack>
     );
 }
