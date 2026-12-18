@@ -1,7 +1,7 @@
 import { notifications } from '@mantine/notifications';
 import { getCurrentWindow, ProgressBarStatus } from '@tauri-apps/api/window';
 import { Command } from '@tauri-apps/plugin-shell';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { calculateEta } from '../utils/calculateEta';
 import { extractProgress } from '../utils/extractProgress';
 import { extractSpeed } from '../utils/extractSpeed';
@@ -30,6 +30,34 @@ export interface RunBatchJobParams {
 }
 
 export const useMediaJobRunner = () => {
+    const lastDockUpdateRef = useRef(0);
+    const lastDockPctRef = useRef(-1);
+    const appWindow = getCurrentWindow();
+    const updateDock = async (progress?: number, label?: string) => {
+        const clampedProgress =
+            progress === undefined
+                ? undefined
+                : Math.min(100, Math.max(0, Math.round(progress)));
+
+        const [barResult, badgeResult] = await Promise.allSettled([
+            clampedProgress === undefined
+                ? appWindow.setProgressBar({ status: ProgressBarStatus.None })
+                : appWindow.setProgressBar({
+                    status: ProgressBarStatus.Normal,
+                    progress: clampedProgress,
+                }),
+            appWindow.setBadgeLabel(label),
+        ]);
+
+        if (barResult.status === 'rejected') {
+            console.error('setProgressBar failed:', barResult.reason);
+        }
+        if (badgeResult.status === 'rejected') {
+            console.error('setBadgeLabel failed:', badgeResult.reason);
+        }
+    };
+
+
     const [isProcessing, setIsProcessing] = useState<boolean>(false);
     const [progress, setProgress] = useState<number>(0);
     const [speed, setSpeed] = useState<number>(0);
@@ -37,6 +65,9 @@ export const useMediaJobRunner = () => {
 
     const [totalJobs, setTotalJobs] = useState<number>(0);
     const [completedJobs, setCompletedJobs] = useState<number>(0);
+    const completedJobsRef = useRef(0);
+    const totalJobsRef = useRef(0);
+
     const progressPercent = totalJobs
         ? (completedJobs / totalJobs) * 100
         : 0;
@@ -63,11 +94,29 @@ export const useMediaJobRunner = () => {
             const duration = await getDuration(inputPath);
             const command = Command.sidecar(sidecarPath, args);
 
-            command.stderr.on('data', (line) => {
+            command.stderr.on('data', async (line) => {
                 console.log('MediaProcessor stderr:', line);
                 if (line.includes('time=')) {
                     const p = extractProgress(duration, line) || 0;
                     setProgress(p);
+
+                    const total = totalJobsRef.current;
+                    const completed = completedJobsRef.current;
+                    if (total <= 0) return;
+
+                    const progressPercent = ((completed + p / 100) / total) * 100;
+                    const minIntervalMs = total >= 10 ? 500 : 250;
+                    const now = Date.now();
+                    const clampedPct = Math.min(100, Math.max(0, Math.round(progressPercent)));
+
+                    if (
+                        clampedPct !== lastDockPctRef.current &&
+                        now - lastDockUpdateRef.current >= minIntervalMs
+                    ) {
+                        lastDockUpdateRef.current = now;
+                        lastDockPctRef.current = clampedPct;
+                        void updateDock(clampedPct, `${completed}/${total}`);
+                    }
 
                     if (line.includes('speed=')) {
                         const extractedSpeed = extractSpeed(line) || 0;
@@ -130,18 +179,11 @@ export const useMediaJobRunner = () => {
         const total = files.length;
         if (total === 0) return;
 
-        const appWindow = getCurrentWindow();
-
-        const updateDock = async (progress?: number, label?: string) => {
-            await Promise.allSettled([
-                progress === undefined
-                    ? appWindow.setProgressBar({ status: ProgressBarStatus.None })
-                    : appWindow.setProgressBar({ status: ProgressBarStatus.Normal, progress }),
-                appWindow.setBadgeLabel(label),
-            ]);
-        };
-
         try {
+            lastDockUpdateRef.current = 0;
+            lastDockPctRef.current = -1;
+            totalJobsRef.current = total;
+            completedJobsRef.current = 0;
             setTotalJobs(total);
             setCompletedJobs(0);
             await updateDock(0, `0/${total}`);
@@ -165,10 +207,8 @@ export const useMediaJobRunner = () => {
                 });
 
                 completedCount += 1;
+                completedJobsRef.current = completedCount;
                 setCompletedJobs(completedCount);
-
-                const progressPercent = Math.round((completedCount / total) * 100);
-                await updateDock(progressPercent, `${completedCount}/${total}`);
             }
 
             await notifySystem({
