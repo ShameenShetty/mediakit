@@ -1,6 +1,6 @@
 [package]
 name = "mediaKit"
-version = "2.0.0"
+version = "2.1.0"
 description = "A high-performance, local-first cross-platform desktop application for media conversion, compression, cutting, and upscaling powered by Tauri and FFmpeg."
 authors = ["you"]
 edition = "2024"
@@ -26,6 +26,7 @@ tauri-plugin-shell = "2"
 tauri-plugin-dialog = "2"
 sysinfo = "0.31"
 tauri-plugin-fs = "2"
+tauri-plugin-notification = "2"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

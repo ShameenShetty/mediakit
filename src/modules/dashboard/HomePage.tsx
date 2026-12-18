@@ -285,7 +285,6 @@ export default function HomePage() {
                     progressPercent={progressPercent}
                 />
             )}
-
         </Stack>
     );
 }

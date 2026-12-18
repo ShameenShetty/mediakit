@@ -1,12 +1,14 @@
 import { notifications } from '@mantine/notifications';
+import { getCurrentWindow, ProgressBarStatus } from '@tauri-apps/api/window';
 import { Command } from '@tauri-apps/plugin-shell';
 import { useCallback, useState } from 'react';
 import { calculateEta } from '../utils/calculateEta';
 import { extractProgress } from '../utils/extractProgress';
 import { extractSpeed } from '../utils/extractSpeed';
 import { getDuration } from '../utils/getDuration';
-import { MediaFile } from './useMediaSelection';
 import { getOutputFileName } from '../utils/getOutputFileName';
+import { notifySystem } from '../utils/notifySystem';
+import { MediaFile } from './useMediaSelection';
 
 export interface RunSingleJobParams {
     inputPath: string;
@@ -50,7 +52,7 @@ export const useMediaJobRunner = () => {
         inputPath,
         args,
         sidecarPath,
-        successMessage = 'Job completed successfully!'
+        successMessage
     }: RunSingleJobParams) => {
         try {
             setIsProcessing(true);
@@ -84,11 +86,13 @@ export const useMediaJobRunner = () => {
                         setProgress(100);
                         setSpeed(0);
                         setEta('0h 0m 0s');
-                        notifications.show({
-                            title: 'Success',
-                            message: successMessage,
-                            color: 'green',
-                        });
+
+                        (successMessage && successMessage.length > 0) &&
+                            notifications.show({
+                                title: 'Success',
+                                message: successMessage,
+                                color: 'green',
+                            });
                         resolve();
                     } else {
                         reject(new Error(`Process failed with code ${data.code}`));
@@ -123,8 +127,21 @@ export const useMediaJobRunner = () => {
         successMessage,
         buildArgs
     }: RunBatchJobParams) => {
-        setTotalJobs(files.length);
+        const appWindow = getCurrentWindow();
+        const total = files.length;
+
+        if (total === 0) return;
+
+        setTotalJobs(total);
         setCompletedJobs(0);
+
+        await Promise.all([
+            appWindow.setProgressBar({ status: ProgressBarStatus.Normal, progress: 0 }),
+            appWindow.setBadgeLabel(`0/${total}`),
+        ]);
+
+        let completedCount = 0;
+        let hasError = false;
 
         for (const file of files) {
             const { inputPath } = file;
@@ -139,22 +156,56 @@ export const useMediaJobRunner = () => {
                 await runSingleJob({
                     inputPath,
                     sidecarPath,
-                    successMessage,
+                    successMessage: undefined,
                     args
                 });
-                setCompletedJobs((c) => c + 1);
+
+                completedCount += 1;
+                setCompletedJobs(completedCount);
+
+                const progressPercent = Math.round((completedCount / total) * 100);
+
+                await Promise.all([
+                    appWindow.setProgressBar({
+                        status: ProgressBarStatus.Normal,
+                        progress: progressPercent,
+                    }),
+                    appWindow.setBadgeLabel(`${completedCount}/${total}`),
+                ]);
             } catch (error) {
+                hasError = true;
                 resetJobState();
                 setCompletedJobs(0);
+
+                await Promise.all([
+                    appWindow.setProgressBar({ status: ProgressBarStatus.None }),
+                    appWindow.setBadgeLabel(undefined),
+                ]);
+
                 notifications.show({
                     title: 'Error',
                     message: String(error),
                     color: 'red',
                 });
+                break;
             }
         }
 
+        if (!hasError) {
+            await Promise.all([
+                appWindow.setProgressBar({ status: ProgressBarStatus.None }),
+                appWindow.setBadgeLabel(undefined),
+            ]);
+
+            await notifySystem({
+                title: 'Success',
+                success: true,
+                message: successMessage,
+                onlyWhenUnfocused: false,
+            });
+        }
     }, [resetJobState, runSingleJob]);
+
 
     return {
         progress,
