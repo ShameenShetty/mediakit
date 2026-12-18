@@ -20,7 +20,7 @@ function getNotificationSound(success: boolean): string | undefined {
     const ua = navigator.userAgent.toLowerCase();
 
     if (ua.includes('mac')) {
-        return success ? 'Glass' : 'Basso';
+        return success ? 'Glass.aiff' : 'Basso.aiff';
     }
     if (ua.includes('win')) {
         return success ? 'Default' : 'Reminder';

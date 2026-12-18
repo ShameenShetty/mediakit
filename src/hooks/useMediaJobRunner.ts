@@ -127,25 +127,29 @@ export const useMediaJobRunner = () => {
         successMessage,
         buildArgs
     }: RunBatchJobParams) => {
-        const appWindow = getCurrentWindow();
         const total = files.length;
-
         if (total === 0) return;
 
-        setTotalJobs(total);
-        setCompletedJobs(0);
+        const appWindow = getCurrentWindow();
 
-        await Promise.all([
-            appWindow.setProgressBar({ status: ProgressBarStatus.Normal, progress: 0 }),
-            appWindow.setBadgeLabel(`0/${total}`),
-        ]);
+        const updateDock = async (progress?: number, label?: string) => {
+            await Promise.allSettled([
+                progress === undefined
+                    ? appWindow.setProgressBar({ status: ProgressBarStatus.None })
+                    : appWindow.setProgressBar({ status: ProgressBarStatus.Normal, progress }),
+                appWindow.setBadgeLabel(label),
+            ]);
+        };
 
-        let completedCount = 0;
-        let hasError = false;
+        try {
+            setTotalJobs(total);
+            setCompletedJobs(0);
+            await updateDock(0, `0/${total}`);
 
-        for (const file of files) {
-            const { inputPath } = file;
-            try {
+            let completedCount = 0;
+
+            for (const file of files) {
+                const { inputPath } = file;
                 const outputPath = await getOutputFileName({
                     inputPath,
                     suffix
@@ -164,38 +168,8 @@ export const useMediaJobRunner = () => {
                 setCompletedJobs(completedCount);
 
                 const progressPercent = Math.round((completedCount / total) * 100);
-
-                await Promise.all([
-                    appWindow.setProgressBar({
-                        status: ProgressBarStatus.Normal,
-                        progress: progressPercent,
-                    }),
-                    appWindow.setBadgeLabel(`${completedCount}/${total}`),
-                ]);
-            } catch (error) {
-                hasError = true;
-                resetJobState();
-                setCompletedJobs(0);
-
-                await Promise.all([
-                    appWindow.setProgressBar({ status: ProgressBarStatus.None }),
-                    appWindow.setBadgeLabel(undefined),
-                ]);
-
-                notifications.show({
-                    title: 'Error',
-                    message: String(error),
-                    color: 'red',
-                });
-                break;
+                await updateDock(progressPercent, `${completedCount}/${total}`);
             }
-        }
-
-        if (!hasError) {
-            await Promise.all([
-                appWindow.setProgressBar({ status: ProgressBarStatus.None }),
-                appWindow.setBadgeLabel(undefined),
-            ]);
 
             await notifySystem({
                 title: 'Success',
@@ -203,9 +177,18 @@ export const useMediaJobRunner = () => {
                 message: successMessage,
                 onlyWhenUnfocused: false,
             });
+        } catch (error) {
+            resetJobState();
+            setCompletedJobs(0);
+            notifications.show({
+                title: 'Error',
+                message: String(error),
+                color: 'red',
+            });
+        } finally {
+            await updateDock(undefined, undefined);
         }
     }, [resetJobState, runSingleJob]);
-
 
     return {
         progress,

@@ -13,7 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: "macos-latest"
+          - platform: "macos-15"
             args: ""
           - platform: "windows-latest"
             args: ""
@@ -97,7 +97,7 @@ jobs:
                      src-tauri/binaries/mediaProcessProbe-x86_64-unknown-linux-gnu \
                      src-tauri/binaries/imageProcessor-x86_64-unknown-linux-gnu
 
-          elif [ "${{ matrix.platform }}" == "macos-latest" ]; then
+          elif [ "${{ matrix.platform }}" == "macos-15" ]; then
             # 1. FFmpeg & FFprobe (macOS arm64)
             dl src-tauri/binaries/mediaProcessor-aarch64-apple-darwin "descriptinc/ffmpeg-ffprobe-static" "b6.1.2-rc.1" "ffmpeg-darwin-arm64"
             

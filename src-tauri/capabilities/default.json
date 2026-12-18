@@ -12,8 +12,8 @@
     "dialog:default",
     "fs:default",
     "core:window:allow-set-progress-bar",
-    "core:window:allow-set-badge-count",
     "core:window:allow-set-badge-label",
+    "core:window:allow-is-focused",
     {
       "identifier": "shell:allow-spawn",
       "allow": [
