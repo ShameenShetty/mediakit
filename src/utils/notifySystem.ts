@@ -16,6 +16,23 @@ interface SystemNotifyOptions {
     onlyWhenUnfocused?: boolean;
 }
 
+function getNotificationSound(success: boolean): string | undefined {
+    const ua = navigator.userAgent.toLowerCase();
+
+    if (ua.includes('mac')) {
+        return success ? 'Glass' : 'Basso';
+    }
+    if (ua.includes('win')) {
+        return success ? 'Default' : 'Reminder';
+    }
+    if (ua.includes('linux')) {
+        return success ? 'complete' : 'dialog-error';
+    }
+
+    return undefined;
+}
+
+
 /**
  * Sends a native OS notification with permission checks and success/error defaults.
  */
@@ -42,7 +59,7 @@ export async function notifySystem({
         sendNotification({
             title: resolvedTitle,
             body: message,
-            sound: success ? 'Glass' : 'Basso',
+            sound: getNotificationSound(success),
         });
     } catch (error) {
         console.error('Failed to send system notification:', error);
