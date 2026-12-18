@@ -20,10 +20,6 @@ Tracked technical debt, architectural optimizations, and future enhancements acr
   - Listen to Tauri's native drag-and-drop window events (`onDragDropEvent`) so files can be dropped anywhere into the application window instead of requiring the file picker dialog.
   - Display a subtle Mantine dropzone overlay while hovering files over the window, automatically detect the dropped file's media type (`video`, `audio`, `image`), and pre-populate the active workspace.
 
-- **App Icon Progress Bar & Native OS Completion Alerts**
-  - Bind active job progress to the OS dock/taskbar icon using Tauri's `window.setProgressBar(...)` API so encoding progress on large files or batch directories is visible even when MediaKit is minimized or unfocused.
-  - Trigger native OS desktop notifications (`@tauri-apps/plugin-notification`) with system alert sounds upon job completion or failure when the window is in the background.
-
 - **Persistent User Preferences & Configurable Output Naming / Overwrite Behavior**
   - Persist user settings locally (e.g., via `localStorage` or `tauri-plugin-store`) to remember preferred defaults such as **Output Quality**, **Encoding Effort**, suffix conventions, and overwrite behavior across app restarts.
   - **Configurable Suffix & In-Place Overwrite Options:** Add user toggles/settings to control whether operations append descriptive suffixes (avoiding chained filenames like `input_extracted_embedded.m4a`) or overwrite the source file directly in-place (via temporary file swap) when appropriate—such as when embedding cover art into an existing file rather than creating a duplicate.
