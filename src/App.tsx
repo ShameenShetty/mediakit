@@ -6,8 +6,14 @@ import { UpscalePage } from './modules/advanced/UpscalePage';
 import { AudioPage } from './modules/audio/AudioPage';
 import { ThumbnailPage } from './modules/thumbnails/ThumbnailPage';
 import { ClipCutPage } from './modules/clip/ClipCutPage';
+import { useEffect } from 'react';
+import { initTray } from './utils/initTray';
 
 function App() {
+  useEffect(() => {
+    void initTray();
+  }, []);
+
   return (
     <HashRouter>
       <Routes>
